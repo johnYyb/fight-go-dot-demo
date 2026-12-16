@@ -1,6 +1,6 @@
 # 关卡与敌人配置指南
 
-[返回项目结构](README.md) · [英雄配置指南](HERO_CONFIG.md) · [第一关示例](stages/castle_gate.tres)
+[返回项目结构](structure.md) · [英雄配置指南](HERO_CONFIG.md) · [第一关示例](stages/castle_gate.tres)
 
 敌人、波次和关卡都是 Godot Resource，在检查器中编辑即可。本文使用脚本字段名，时间单位为秒，距离为游戏逻辑像素。
 
