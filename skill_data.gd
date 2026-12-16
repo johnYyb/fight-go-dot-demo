@@ -24,6 +24,13 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export var reach := 76.0
 @export var distance := 13.0
 @export var push := 13
+@export var attack_box: AttackBox
+@export var hit_effect: HitEffectData
+@export var allow_air := false
+@export var hover := false
+@export var dive := false
+## 允许空中技能插入已有的空中追击链。
+@export var preserve_follow := false
 @export var speed := 0.0
 ## 普攻刀光形状，仅对连段动作生效。
 @export var trail := Trail.ARC

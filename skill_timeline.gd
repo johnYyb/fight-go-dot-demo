@@ -44,7 +44,7 @@ func advance(actor: FighterController, skill: Skill, previous: float, t: float, 
 					var since := age - (counts[i] - 1) * event.interval
 					offset += Vector2(actor.facing * event.recoil.x, event.recoil.y) * (1 - smoothstep(0, event.recoil_seconds, since))
 				while counts[i] < event.landings.size() and age >= counts[i] * event.interval:
-					actor._launch(skill, &"volley", event.damage_scale, offset, event.landings[counts[i]])
+					actor._launch(skill, event, offset, event.landings[counts[i]])
 					counts[i] += 1
 				continue
 			Event.Kind.PROJECTILE, Event.Kind.SLASH, Event.Kind.IMPACT:
@@ -52,7 +52,7 @@ func advance(actor: FighterController, skill: Skill, previous: float, t: float, 
 					counts[i] = 1
 					match event.kind:
 						Event.Kind.PROJECTILE:
-							actor._launch(skill, event.style, event.damage_scale, offset)
+							actor._launch(skill, event, offset)
 						Event.Kind.SLASH:
 							_slash(actor)
 						Event.Kind.IMPACT:
@@ -75,38 +75,63 @@ func advance(actor: FighterController, skill: Skill, previous: float, t: float, 
 				var seconds := (progress - from) * (last - first) * skill.duration
 				actor._move_to(actor.position.x + direction * actor.data.speed * event.move_scale * seconds)
 			Event.Kind.MELEE:
-				for box in targets:
-					var gap := actor._gap(box)
-					var id := box.get_instance_id()
-					if not marks.has(id) and gap >= -16 and gap <= skill.reach:
-						marks[id] = 1
-						actor._strike(box, skill, event.push, event.damage_scale)
+				_hit_region(actor, skill, event, targets, marks)
 			Event.Kind.AREA:
 				while counts[i] < event.count and progress >= (counts[i] + 0.5) / event.count:
 					counts[i] += 1
-					for box in targets:
-						if absf(actor._gap(box)) <= skill.reach:
-							actor._strike(box, skill, event.push, event.damage_scale)
+					_hit_region(actor, skill, event, targets, {})
 			Event.Kind.RETURNING_DISC:
 				actor.disc.visible = progress < 1
 				var distance := lerpf(40, skill.distance, sin(PI * progress))
 				actor.disc.position = Vector2(actor.facing * distance, -58)
 				actor.disc.frame = int(actor.elapsed * 16) % actor.disc.hframes
 				var peak := skill.distance if from <= 0.5 and progress >= 0.5 else distance
+				var shape := event.attack_box if event.attack_box else skill.attack_box
+				var region := shape.bounds(actor.disc.global_position, actor.facing) if shape else Rect2(actor.disc.global_position - Vector2(18, 18), Vector2(36, 36))
+				var circle := shape != null and shape.shape == AttackBox.Shape.CIRCLE
+				actor.attack_region.emit(region, circle)
+				var old := lerpf(40, skill.distance, sin(PI * from))
 				for box in targets:
 					var gap := actor._gap(box)
 					if gap < 0:
 						continue
 					var id := box.get_instance_id()
 					var stage: int = marks.get(id, 0)
-					if stage == 0 and from <= 0.5 and peak + 18 >= gap:
+					var turn := Vector2(actor.facing * (peak - distance), 0)
+					var prev := Vector2(actor.facing * (old - distance), 0)
+					var outward := AttackBox.swept(Rect2(region.position + prev, region.size), circle, turn - prev, box.rect())
+					var inward := AttackBox.swept(region, circle, prev if from > 0.5 else turn, box.rect())
+					if not shape:
+						outward = peak + 18 >= gap
+						inward = distance - 18 <= gap
+					if stage == 0 and from <= 0.5 and outward:
 						stage = 1
-						actor._strike(box, skill, event.push, event.damage_scale)
-					if stage == 1 and progress > 0.5 and distance - 18 <= gap:
+						actor._strike(box, skill, event)
+					if stage == 1 and progress > 0.5 and inward:
 						stage = 2
-						actor._strike(box, skill, event.push, event.damage_scale)
+						actor._strike(box, skill, event)
 					marks[id] = stage
 	return offset
+
+func _hit_region(actor: FighterController, skill: Skill, event: Event, targets: Array[Hurtbox], marks: Dictionary) -> void:
+	var shape := event.attack_box if event.attack_box else skill.attack_box
+	var circle := shape != null and shape.shape == AttackBox.Shape.CIRCLE
+	var rear := skill.reach if event.kind == Event.Kind.AREA else (16.0 if event.kind == Event.Kind.MELEE else 0.0)
+	var origin := actor.hurtbox.global_position
+	var area := Rect2(origin + Vector2(-rear if actor.facing > 0 else -skill.reach, -85), Vector2(skill.reach + rear, 85))
+	if shape:
+		area = shape.bounds(origin, actor.facing)
+	actor.attack_region.emit(area, circle)
+	for box in targets:
+		var id := box.get_instance_id()
+		if marks.has(id) or not is_instance_valid(box.receiver):
+			continue
+		# 旧技能以目标中心距离判定，显式配置后才使用受击框全宽。
+		if not shape and (actor._gap(box) < -rear or actor._gap(box) > skill.reach):
+			continue
+		if AttackBox.overlaps(area, circle, box.rect()):
+			marks[id] = true
+			actor._strike(box, skill, event)
 
 func _slash(actor: FighterController) -> void:
 	var cut := FX.light(actor, FX.MOON, Vector2(actor.facing * 12, -87), Vector2(224, 268))
@@ -121,7 +146,4 @@ func _impact(actor: FighterController, skill: Skill, event: Event) -> void:
 	var impact := actor.position + Vector2(actor.facing * 55, -8)
 	FX.burst(actor.get_parent(), impact, Vector2(205, 132), 0)
 	FX.petals(actor.get_parent(), impact, 22, Vector2(actor.facing * 42, -58))
-	for box in actor._opponents():
-		var distance := actor._gap(box)
-		if distance >= 0 and distance <= skill.reach:
-			actor._strike(box, skill, event.push, event.damage_scale)
+	_hit_region(actor, skill, event, actor._opponents(), {})

@@ -32,6 +32,7 @@ body_scale = 1.6
 color = Color(0.54901963, 0.18431373, 0.18431373, 1)
 accent = Color(1, 0.72156864, 0.2901961, 1)
 armor = true
+launch_immune = true
 cooldown = 1.0
 show_name = true
 attacks = Array[ExtResource("1_8wh7a")]([SubResource("Resource_7o8d6"), SubResource("Resource_aynll")])

@@ -56,7 +56,7 @@ var _legacy_clips: Dictionary[StringName, Clip] = {}
 @export_range(0.1, 2, 0.1) var immunity := 0.8
 @export var auto_counter := false
 @export var counter_window := 0.8
-@export var counter_ratio := 2.0
+@export var counter_ratio := 5.0
 @export var parry_rage := 15
 @export_range(0, 1) var reduction := 0.7
 @export var guard_max := 100.0
@@ -156,6 +156,10 @@ func valid() -> bool:
 		var skill := skills.get(key) as Skill
 		if not skill:
 			return _fail("缺少动作配置：%s" % key)
+		if (skill.attack_box and not skill.attack_box.valid()) or (skill.hit_effect and not skill.hit_effect.valid()):
+			return _fail("动作「%s」的攻击框或命中反馈无效" % key)
+		if (skill.hover and skill.dive) or ((skill.hover or skill.dive or skill.preserve_follow) and not skill.allow_air):
+			return _fail("动作「%s」的空中技能选项冲突" % key)
 		if skill.duration <= 0 or skill.contact > skill.active_end or skill.active_end > skill.cancel_from:
 			return _fail("动作「%s」时序无效，需要 contact ≤ active_end ≤ cancel_from" % key)
 		if skill.cutin and not skill.cutin.valid():

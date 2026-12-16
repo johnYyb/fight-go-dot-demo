@@ -1,4 +1,6 @@
-[gd_resource type="Resource" load_steps=52 format=3]
+[gd_resource type="Resource" load_steps=54 format=3]
+
+[ext_resource type="Script" path="res://attack_box.gd" id="box"]
 
 [ext_resource type="Script" path="res://animation_data.gd" id="animation"]
 
@@ -87,8 +89,14 @@ script = ExtResource("animation")
 texture = ExtResource("17_7ov01")
 columns = 4
 
+[sub_resource type="Resource" id="FirstCut"]
+script = ExtResource("box")
+center = Vector2(38, -44)
+size = Vector2(76, 68)
+
 [sub_resource type="Resource" id="Resource_rrtgd"]
 script = ExtResource("18_yu8tg")
+attack_box = SubResource("FirstCut")
 trail = 3
 
 [sub_resource type="Resource" id="Resource_3jqw7"]
@@ -234,7 +242,6 @@ skills = Dictionary[StringName, ExtResource("18_yu8tg")]({
 })
 parry_window = 0.4
 immunity = 1.0
-auto_counter = true
 counter_window = 1.2
 reduction = 0.9
 guard_max = 150.0

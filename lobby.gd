@@ -7,6 +7,8 @@ const Training = preload("res://training.tscn")
 const Stage = preload("res://stage.tscn")
 const Arena = preload("res://training.gd")
 const HUD = preload("res://hud.gd")
+const Audio = preload("res://combat_audio.gd")
+var audio := Audio.new()
 const GOLD := Color("ffda90")
 const MUTED := Color("a5b6d0")
 var selected: Hero
@@ -54,9 +56,11 @@ func _button(parent: Control, box: Rect2, title: String, tint := GOLD) -> Button
 	button.add_theme_stylebox_override("pressed", _style(Color("2b3650"), tint))
 	button.add_theme_color_override("font_pressed_color", tint)
 	parent.add_child(button)
+	button.pressed.connect(audio.play.bind(Audio.UI))
 	return button
 
 func _ready() -> void:
+	add_child(audio)
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"])
 	theme = Theme.new()

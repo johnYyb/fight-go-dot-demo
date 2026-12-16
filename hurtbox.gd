@@ -1,7 +1,7 @@
 class_name Hurtbox
 extends Node2D
 
-## 受击框：节点位置为脚底中心，receiver 需实现 take_hit(amount, push, source) -> bool。
+## 脚底中心；英雄造成的伤害还会携带可选的 HitEffectData。
 const GROUP := &"hurtboxes"
 
 @export var size := Vector2(36, 85)

@@ -8,6 +8,7 @@ extends Resource
 @export var damage := 60
 ## 判定距离，从敌人中心向前计算。
 @export var reach := 54.0
+@export var attack_box: AttackBox
 @export var push := 14
 ## 无法被防御或防反，只能闪避或跳跃躲开。
 @export var unblockable := false
@@ -15,4 +16,4 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var weight := 1.0
 
 func valid() -> bool:
-	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0
+	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0 and (not attack_box or attack_box.valid())

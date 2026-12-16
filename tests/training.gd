@@ -201,9 +201,134 @@ func run() -> void:
 	check_hitstop_input(knight)
 	check_follow_up(sword)
 	check_multi_target(knight, sword)
+	var shade := heroes.find_custom(func(item): return item.id == "shade")
+	assert(shade >= 0)
+	check_air_chain(shade)
+	check_attack_boxes(knight)
+	check_projectile_feedback(sword)
+	check_combat_debug(knight)
+	check_parry_feedback(knight)
 	check_respawn(knight)
+	arena.queue_free()
+	await process_frame
 	print("Training checks passed")
 	quit()
+
+func check_attack_boxes(knight: int) -> void:
+	arena.select_hero(knight)
+	var hero := arena.hero
+	var custom := hero.data.duplicate(true) as Roster.Hero
+	var shape := AttackBox.new()
+	shape.shape = AttackBox.Shape.CIRCLE
+	shape.radius = 20
+	shape.center = Vector2(60, -40)
+	var area := shape.bounds(Vector2.ZERO, -1)
+	assert(not AttackBox.overlaps(area, true, Rect2(-44, -24, 10, 10)))
+	assert(AttackBox.overlaps(area, true, Rect2(-46, -30, 10, 10)))
+	assert(AttackBox.swept(area, true, Vector2(170, 0), Rect2(42, -36, 10, 10)))
+	var skill := custom.skills[custom.combo[0]]
+	skill.distance = 0
+	skill.attack_box = shape
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x + 60
+	hero.request(&"attack", -1)
+	advance(12)
+	assert(arena.chain.count == 1 and arena.chain.damage == custom.power)
+	advance(90)
+	assert(arena.chain.count == 0 and arena.total == custom.power)
+	shape.center.y = -130
+	hero.request(&"attack", -1)
+	advance(30)
+	assert(arena.total == custom.power)
+
+func check_air_chain(shade: int) -> void:
+	arena.select_hero(shade)
+	var hero := arena.hero
+	var target := arena.dummy
+	hero.position.x = target.position.x - 155
+	hero.request(hero.data.skill_one, 1)
+	advance(25)
+	hero.request(hero.data.skill_one, 1)
+	advance(21)
+	assert(target.air.phase == &"airborne" and target.hurtbox.position.y < 0)
+	hero.request(&"jump", 0)
+	advance(10)
+	assert(hero.height > 0)
+	hero.request(hero.data.skill_two, 0)
+	var height := hero.height
+	advance(79)
+	assert(hero.height == height and hero.machine.follow_ready())
+	assert(arena.chain.count == 8 and arena.chain.damage == 690 and arena.chain.rank == "A")
+	assert(hero.rage == 99)
+	hero.request(hero.data.skill_one, 0)
+	assert(hero.action == &"dash3")
+	advance(13)
+	assert(hero.height == 0 and target.air.speed < -500)
+	assert(arena.freeze > 0 and arena.shake_left > arena.freeze)
+	advance(16)
+	assert(target.air.phase == &"down" and not target.take_hit(10))
+	assert(arena.chain.count == 9 and arena.chain.damage == 910)
+	hero.take_hit(10)
+	assert(arena.chain.count == 0)
+	advance(38)
+	assert(target.air.phase == &"" and target.hurtbox.position.y == 0)
+
+func check_projectile_feedback(sword: int) -> void:
+	arena.select_hero(sword)
+	var hero := arena.hero
+	var custom := hero.data.duplicate(true) as Roster.Hero
+	var shot := custom.skills[custom.skill_one].timeline[0]
+	shot.hit_effect = HitEffectData.new()
+	shot.hit_effect.hitstop = 0
+	shot.hit_effect.shake_duration = 0.12
+	shot.hit_effect.knockback = 0
+	shot.hit_effect.hit_flash = 0.17
+	shot.hit_effect.hit_sound = arena.Audio.PARRY
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x - 190
+	hero.request(custom.skill_one, 1)
+	advance(15)
+	assert(hero.waves.size() == 1)
+	hero.request(&"dodge", -1)
+	for i in 24:
+		advance(1)
+		if arena.chain.count > 0:
+			break
+	assert(arena.chain.count == 1 and not hero.hitstop and arena.shake_left > 0)
+	assert(arena.dummy.knockback == 0 and is_equal_approx(arena.dummy.flash, 0.17))
+	assert(arena.audio.voices.any(func(voice): return voice.stream == shot.hit_effect.hit_sound))
+	advance(9)
+	assert(arena.camera.offset == Vector2.ZERO)
+
+func check_combat_debug(knight: int) -> void:
+	arena.select_hero(knight)
+	assert(arena.audio.music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	if not OS.is_debug_build():
+		assert(not arena.debug_panel)
+		return
+	var panel := arena.debug_panel
+	var toggle := InputEventKey.new()
+	toggle.keycode = KEY_F1
+	toggle.pressed = true
+	panel._input(toggle)
+	panel.set_paused(true)
+	panel.life.button_pressed = true
+	panel.rage.button_pressed = true
+	panel.cooldown.button_pressed = true
+	var hero := arena.hero
+	hero.position.x = 100
+	arena._command(hero.data.skill_one)
+	advance(4)
+	assert(hero.action == &"" and hero.rage == 100 and not hero.take_hit(10))
+	panel.step = true
+	advance(5)
+	assert(is_equal_approx(hero.elapsed, 1.0 / 60) and hero.cooldowns.is_empty())
+	panel.set_paused(false)
+	panel.divisor = 2
+	advance(4)
+	assert(is_equal_approx(hero.elapsed, 3.0 / 60))
+	panel._input(toggle)
+	assert(not hero.debug_invincible and not panel.visible)
 
 func check_pause_keeps_direction() -> void:
 	var hero := arena.hero
@@ -342,8 +467,10 @@ func check_multi_target(knight: int, sword: int) -> void:
 	hero.request(&"attack", 1)
 	advance(20)
 	assert(arena.dummy.hp == 2900 and second.hp == 2900 and arena.total == 200)
+	assert(arena.chain.count == 2 and arena.chain.damage == 200)
 	assert(is_equal_approx(hero.position.x, arena.dummy.home_x - 33))
 	arena.select_hero(sword)
+	assert(arena.chain.count == 0 and arena.chain.damage == 0)
 	hero.position.x = 250
 	hero.request(&"horizontal", 1)
 	advance(60)
@@ -587,6 +714,36 @@ func check_cutin(knight: int) -> void:
 	hero.request(custom.skill_one, 1)
 	assert(not paused and not is_instance_valid(hero.intro))
 	arena.select_hero(knight)
+
+func check_parry_feedback(index: int) -> void:
+	arena.select_hero(index)
+	var hero := arena.hero
+	hero.position.x = arena.dummy.position.x + 70
+	hero.settings = {"window": 0.3, "immunity": 0.8, "auto": false}
+	hero.request(&"guard", 1)
+	hero.take_hit(100, 0, arena.dummy)
+	assert(hero.facing == -1 and arena.hud.counter_prompt.visible)
+	advance(18)
+	assert(arena.combat_speed() < 0.3 and hero.counter_left > 1)
+	advance(25)
+	assert(arena.combat_speed() == 1 and not arena.sparks.visible)
+	advance(80)
+	assert(not arena.hud.counter_prompt.visible)
+	hero.request(&"attack", -1)
+	assert(not hero.countering and hero.combo == 0)
+	arena.select_hero(index)
+	hero.settings.auto = true
+	hero.request(&"guard", 1)
+	hero.take_hit(100, 0, arena.dummy)
+	assert(hero.countering and not arena.hud.counter_prompt.visible)
+	advance(60)
+	assert(arena.total == hero.data.power * hero.data.counter_ratio and arena.total >= 400)
+	arena.select_hero(index)
+	hero.settings.auto = false
+	hero.request(&"guard", 1)
+	hero.take_hit(100, 0, arena.dummy)
+	arena.select_hero(index)
+	assert(arena.combat_speed() == 1 and not arena.sparks.visible and not arena.hud.counter_prompt.visible)
 
 func check_defense(index: int) -> void:
 	arena.select_hero(index)

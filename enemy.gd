@@ -2,11 +2,14 @@ class_name Enemy
 extends Node2D
 
 signal defeated(enemy: Enemy)
+signal swung
 
 const Data = preload("res://enemy_data.gd")
 const Attack = preload("res://enemy_attack.gd")
 const Hurtbox = preload("res://hurtbox.gd")
 const FX = preload("res://combat_fx.gd")
+const Air = preload("res://air_reaction.gd")
+var air := Air.new()
 const GROUP := &"enemies"
 const STRIKE_FLASH := 0.14
 const DEATH_TIME := 0.7
@@ -17,7 +20,7 @@ const REST_SWING := 0.85
 @export var team := 1
 var data: Data
 var hp := 0
-## spawn、idle、approach、windup、strike、recover、hurt、dead
+## spawn、idle、approach、windup、strike、recover、hurt、airborne、down、rising、dead
 var state := &"spawn"
 var state_time := 0.0
 var attack: Attack
@@ -112,6 +115,13 @@ func tick(dt: float) -> void:
 		var step := move_toward(0.0, knockback, 290 * dt)
 		position.x = clampf(position.x + step, bounds.x, bounds.y)
 		knockback -= step
+	if air.phase != &"":
+		air.tick(dt)
+		hurtbox.position.y = -air.height
+		if state != air.phase:
+			_enter(air.phase if air.phase != &"" else &"idle")
+		queue_redraw()
+		return
 	var target := _target()
 	var distance := INF
 	if target:
@@ -157,20 +167,29 @@ func tick(dt: float) -> void:
 				_enter(&"idle")
 	queue_redraw()
 
+func strike_bounds() -> Rect2:
+	if attack.attack_box:
+		return attack.attack_box.bounds(global_position, facing)
+	var span := Vector2(attack.reach, data.hurtbox_size.y * data.body_scale)
+	return Rect2(Vector2(global_position.x if facing > 0 else global_position.x - attack.reach, global_position.y - span.y), span)
+
 func _strike() -> void:
 	_enter(&"strike")
-	var span := Vector2(attack.reach, data.hurtbox_size.y * data.body_scale)
-	var area := Rect2(Vector2(global_position.x if facing > 0 else global_position.x - attack.reach, global_position.y - span.y), span)
+	swung.emit()
+	var area := strike_bounds()
+	var circle := attack.attack_box != null and attack.attack_box.shape == AttackBox.Shape.CIRCLE
 	for box in Hurtbox.opponents(get_tree(), team):
-		if area.intersects(box.rect()):
+		if AttackBox.overlaps(area, circle, box.rect()):
 			var away := int(signf(box.global_position.x - global_position.x))
 			box.receiver.take_hit(attack.damage, away * attack.push, self)
+			if not attack:
+				break
 
-func take_hit(amount: int, push := 0, source: Node2D = null) -> bool:
-	if state in [&"dead", &"spawn"]:
+func take_hit(amount: int, push := 0, source: Node2D = null, effect: HitEffectData = null) -> bool:
+	if state in [&"dead", &"spawn"] or air.protected():
 		return false
 	hp = maxi(0, hp - amount)
-	flash = 0.11
+	flash = effect.hit_flash if effect else 0.11
 	if hp == 0:
 		_die(push)
 		return true
@@ -178,11 +197,13 @@ func take_hit(amount: int, push := 0, source: Node2D = null) -> bool:
 	if committed:
 		flash = ARMOR_FLASH
 		return true
-	knockback = push if push else (signf(global_position.x - source.global_position.x) * 6 if source else 0.0)
+	knockback = push if push or (effect and effect.knockback == 0) else (signf(global_position.x - source.global_position.x) * 6 if source else 0.0)
 	attack = null
 	unblockable = false
-	stun = data.stun_time
-	_enter(&"hurt")
+	stun = effect.hit_stun if effect and effect.hit_stun >= 0 else data.stun_time
+	if not data.launch_immune:
+		air.hit(effect)
+	_enter(air.phase if air.phase != &"" else &"hurt")
 	return true
 
 ## 被完美防反：即使有霸体也会被打断。
@@ -197,6 +218,7 @@ func stagger(seconds: float) -> void:
 	_enter(&"hurt")
 
 func _die(push: int) -> void:
+	air = Air.new()
 	knockback = push * 1.5
 	attack = null
 	unblockable = false
@@ -232,7 +254,7 @@ func _draw() -> void:
 	if state == &"dead":
 		lean = lerpf(0.0, 1.45, smoothstep(0.0, 0.5, state_time))
 	var stride := sin(walk_time * 9.0) * 8.0 if state == &"approach" else 0.0
-	draw_set_transform(Vector2(0, -2 * s), lean * facing, Vector2(facing * s, s))
+	draw_set_transform(Vector2(0, -2 * s - air.height), (lean - air.tilt()) * facing, Vector2(facing * s, s))
 	draw_rect(Rect2(-9 + stride, -34, 8, 34), dark)
 	draw_rect(Rect2(1 - stride, -34, 8, 34), dark.lightened(0.08))
 	draw_rect(Rect2(-12, -66, 24, 36), cloth)
@@ -253,12 +275,13 @@ func _draw() -> void:
 	var warning := Color("ff3b3b") if unblockable else Color("ffc547")
 	if state == &"windup":
 		var pulse := 0.55 + 0.45 * sin(state_time * 28)
-		var bar := Rect2(-attack.reach if facing < 0 else 0.0, -4, attack.reach, 5)
+		var area := strike_bounds()
+		var bar := Rect2(area.position.x - global_position.x, -4, area.size.x, 5)
 		draw_rect(bar, Color(warning, 0.2 + 0.25 * pulse))
 		draw_string(ThemeDB.fallback_font, Vector2(-5, -94 * s - 4), "!!" if unblockable else "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * clampf(s, 1, 1.5)), warning)
 	if state != &"dead" and (hp < data.max_hp or data.show_name):
 		var width := 34.0 * maxf(s, 1.0) * (1.6 if data.show_name else 1.0)
-		var top := -(data.hurtbox_size.y * s + 14)
+		var top := -(data.hurtbox_size.y * s + 14) - air.height
 		draw_rect(Rect2(-width / 2 - 1, top - 1, width + 2, 6), Color("221629"))
 		draw_rect(Rect2(-width / 2, top, width * hp / data.max_hp, 4), Color("ff5864") if not data.show_name else Color("ff9a3d"))
 		if data.show_name:

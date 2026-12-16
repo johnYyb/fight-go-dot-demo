@@ -8,8 +8,15 @@ const HUD = preload("res://hud.gd")
 const Dummy = preload("res://training_dummy.gd")
 const Hurtbox = preload("res://hurtbox.gd")
 const FX = preload("res://combat_fx.gd")
+const Audio = preload("res://combat_audio.gd")
+const Chain = preload("res://hit_chain.gd")
+const DebugPanel = preload("res://combat_debug.gd")
 const HITSTOP := 0.05
 const PARRY_STOP := 0.08
+const PARRY_SLOW := 0.55
+const Sparks = preload("res://parry_sparks.gd")
+var sparks := Sparks.new()
+var slow_left := 0.0
 const DOUBLE_TAP_TIME := 0.25
 const MOVE_ACTIONS := {&"move_left": -1, &"move_right": 1}
 ## 英雄可移动的左右边界，以及死亡后的复活位置。
@@ -31,7 +38,12 @@ var dummies: Array[Dummy] = []
 var actors: Array[Node] = []
 var freeze := 0.0
 var total := 0
-var shake := 2
+var shake_left := 0.0
+var shake_strength := 0.0
+var chain := Chain.new()
+var audio := Audio.new()
+var debug_panel: DebugPanel
+var played_hit := false
 var clock := 0.0
 var held_directions: Dictionary[int, int] = {}
 var last_tap := 0
@@ -45,14 +57,21 @@ class MoveListener extends Node:
 		arena._move_event(event)
 
 func _ready() -> void:
+	sparks.z_index = 3
+	add_child(sparks)
+	add_child(audio)
+	audio.start_music()
+	for button in [hud.selector, hud.counter]:
+		button.pressed.connect(audio.play.bind(Audio.UI))
 	hero.draw.connect(func(): FX.shadow(hero))
-	hero.hit.connect(_hit)
+	hero.impact.connect(_hit)
+	hero.action_started.connect(_action_sound)
 	hero.parried.connect(_parried)
 	hero.damaged.connect(_damaged)
 	hero.defeated.connect(_hero_defeated)
 	hero.bounds = arena_bounds
 	hud.command.connect(_command)
-	hud.guard_released.connect(hero.release_guard)
+	hud.guard_released.connect(_release_guard)
 	hud.left.button_down.connect(_move_input.bind(-1, -1, true))
 	hud.left.button_up.connect(_move_input.bind(-1, -1, false))
 	hud.right.button_down.connect(_move_input.bind(1, 1, true))
@@ -74,10 +93,16 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	select_hero(selected)
+	if training_mode and OS.is_debug_build():
+		debug_panel = DebugPanel.new()
+		add_child(debug_panel)
+		debug_panel.setup(hero)
 	hero.queue_redraw()
 	hud.refresh(hero, total)
 
 func _hero_defeated() -> void:
+	chain.reset()
+	audio.play(Audio.FALL)
 	if training_mode:
 		hero.respawn(spawn_x)
 	else:
@@ -143,7 +168,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	if event.is_action_released(&"guard"):
-		hero.release_guard()
+		_release_guard()
 		return
 	for action: StringName in hud.keys:
 		if event.is_action_pressed(action):
@@ -168,17 +193,45 @@ func _back() -> void:
 	else:
 		back_requested.emit()
 
-func _freeze(seconds: float, offset: Vector2) -> void:
+func _freeze(seconds: float, strength: float, duration: float) -> void:
 	freeze = maxf(freeze, seconds)
-	hero.hitstop = true
-	camera.offset = offset
+	hero.hitstop = freeze > 0.000001
+	if duration > 0 and strength > 0:
+		shake_left = maxf(shake_left, duration)
+		shake_strength = maxf(shake_strength, strength)
+		camera.offset = Vector2(shake_strength, shake_strength * 0.5)
+
+func _action_sound(key: StringName) -> void:
+	if hero.state == Fighter.State.COMBO:
+		audio.play(Audio.SWING)
+	elif key == &"dodge":
+		audio.play(Audio.DODGE)
+	elif hero.state == Fighter.State.SKILL:
+		audio.play(Audio.ULTIMATE if hero.machine.skill_slot == hero.data.ultimate else Audio.SKILL)
 
 func _parried() -> void:
-	_freeze(PARRY_STOP, Vector2(2, 1))
+	_freeze(PARRY_STOP, 4, PARRY_STOP)
+	slow_left = PARRY_SLOW
+	backdrop.modulate = Color("596181")
+	sparks.burst(hero.position + Vector2(hero.facing * 28, -52 - hero.height))
+	audio.play(Audio.PARRY)
 	hud.refresh(hero, total)
 
+func combat_speed() -> float:
+	if (hero.countering and not hero.settings.auto) or (hero.pending == &"attack" and hero.counter_left > 0):
+		return 1.0
+	return 0.22 if slow_left > 0 else 1.0
+
 func _command(key: StringName) -> void:
+	if debug_panel and debug_panel.paused:
+		debug_panel.command = key
+		return
 	hero.request(key, _direction())
+
+func _release_guard() -> void:
+	if debug_panel and debug_panel.command == &"guard":
+		debug_panel.command = &""
+	hero.release_guard()
 
 func _switch_character() -> void:
 	if not training_mode or Roster.heroes.size() < 2:
@@ -195,14 +248,40 @@ func select_hero(index: int) -> void:
 	hud.selector.visible = training_mode and hud.selector.visible
 	hud.counter.visible = training_mode
 	total = 0
+	chain.reset()
+	hud.refresh_chain(chain)
+	if debug_panel:
+		debug_panel.clear_frame()
+		debug_panel.command = &""
 	backdrop.modulate = Color.WHITE
+	slow_left = 0
+	sparks.hide()
 	freeze = 0
+	shake_left = 0
+	shake_strength = 0
 	camera.offset = Vector2.ZERO
 	for target in dummies:
 		target.reset()
 	hud.refresh(hero, total)
 
 func _physics_process(dt: float) -> void:
+	if debug_panel:
+		if not debug_panel.advance():
+			return
+		if debug_panel.command != &"":
+			hero.request(debug_panel.command, _direction())
+			debug_panel.command = &""
+			if get_tree().paused:
+				return
+	sparks.advance(dt)
+	if shake_left > 0:
+		shake_left = maxf(0, shake_left - dt)
+		if shake_left <= 0.000001:
+			shake_left = 0
+			shake_strength = 0
+			camera.offset = Vector2.ZERO
+		else:
+			camera.offset = Vector2(-camera.offset.x, randf_range(-shake_strength, shake_strength))
 	clock += dt
 	tap_left = maxf(0, tap_left - dt)
 	if freeze > 0.000001:
@@ -210,32 +289,60 @@ func _physics_process(dt: float) -> void:
 		if freeze <= 0.000001:
 			freeze = 0
 			hero.hitstop = false
-		camera.offset = Vector2(-camera.offset.x, randi_range(-1, 1)) if freeze > 0 else Vector2.ZERO
 		return
+	var real_dt := dt
+	var speed := combat_speed()
+	slow_left = maxf(0, slow_left - dt) if speed < 1 else 0.0
+	dt *= speed
+	played_hit = false
+	chain.tick(dt)
+	hud.refresh_chain(chain)
+	if debug_panel:
+		debug_panel.clear_frame()
 	var tint: Color = hero.skills[hero.action].screen_tint if hero.action != &"" else Color.WHITE
-	backdrop.modulate = backdrop.modulate.lerp(tint, minf(1, dt * 10))
+	if slow_left > 0:
+		tint = Color("596181")
+	backdrop.modulate = backdrop.modulate.lerp(tint, minf(1, real_dt * 12))
 	for target in dummies:
-		target.update_state(dt, hud.counter.button_pressed)
+		target.update_state(dt, hud.counter.button_pressed and not (debug_panel and debug_panel.stop_ai))
 	if freeze > 0:
 		return
 	var direction := _direction()
 	hero.tick(dt, direction, direction != 0 and direction == run_direction)
+	if debug_panel:
+		debug_panel.apply_options()
 	for target in dummies:
 		target.update_motion(dt)
 	for i in range(actors.size() - 1, -1, -1):
 		if is_instance_valid(actors[i]):
-			actors[i].tick(dt)
+			if not (debug_panel and debug_panel.stop_ai):
+				actors[i].tick(dt)
 		else:
 			actors.remove_at(i)
 	hud.refresh(hero, total)
 
-func _hit(target: Hurtbox, damage: int, push: int) -> void:
+func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool) -> void:
 	total += damage
-	shake = 3 if absi(push) >= 30 else 2
-	_freeze(HITSTOP, Vector2(shake, 1))
+	var reward := chain.record(damage)
+	if not ultimate:
+		hero.rage = mini(100, hero.rage + reward)
+	hud.refresh_chain(chain)
+	var heavy := absi(push) >= 30
+	if effect:
+		_freeze(effect.hitstop, effect.shake_strength, effect.shake_duration)
+		if effect.burst_size > 0:
+			FX.burst(self, to_local(target.rect().get_center()), Vector2.ONE * effect.burst_size, 0)
+	else:
+		_freeze(HITSTOP, 3 if heavy else 2, HITSTOP)
+	if not played_hit:
+		audio.play(effect.hit_sound if effect and effect.hit_sound else (Audio.HEAVY if heavy else Audio.HIT))
+		played_hit = true
 	var anchor := target.global_position
 	var number := Label.new()
-	number.text = str(damage)
+	var counter_hit := effect == Fighter.COUNTER_FX
+	number.text = "反击！%d" % damage if counter_hit else str(damage)
+	if counter_hit:
+		number.add_theme_font_size_override("font_size", 23)
 	number.position = anchor + Vector2(randf_range(-18, 0), -104)
 	# 连续快速命中同一目标时左右交替，避免数字重叠。
 	if clock - float(target.get_meta(&"number_time", -1.0)) < 0.15:
@@ -252,6 +359,10 @@ func _hit(target: Hurtbox, damage: int, push: int) -> void:
 	tween.tween_callback(number.queue_free)
 
 func _damaged(amount: int, guarded: bool) -> void:
+	audio.play(Audio.GUARD if guarded else Audio.HURT)
+	if amount > 0:
+		chain.reset()
+		hud.refresh_chain(chain)
 	var number := Label.new()
 	number.text = str(amount)
 	number.position = hero.global_position + Vector2(-8, -112)

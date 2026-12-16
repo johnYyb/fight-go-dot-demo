@@ -12,6 +12,7 @@ var buffer_time := 0.0
 var buffer_direction := 0
 var queued := false
 var skill_slot: StringName
+var follow_slot: StringName
 var follow_source: SkillData
 var follow_age := 0.0
 var stage := 0
@@ -29,8 +30,9 @@ func reset() -> void:
 	_clear_follow()
 
 func _clear_follow() -> void:
-	if follow_source and buffered == skill_slot:
+	if follow_source and buffered == follow_slot:
 		buffered = &""
+	follow_slot = &""
 	follow_source = null
 	follow_age = 0.0
 	stage = 0
@@ -48,11 +50,13 @@ func transition(next: State, key: StringName = &"", slot: StringName = &"") -> v
 		actor.parry_left = 0
 		actor.queue_redraw()
 	if next == State.SKILL:
-		stage = stage + 1 if slot != &"" else 1
 		skill_slot = slot if slot != &"" else key
 		var part := actor.skills[key]
-		follow_source = part if part.follow_up != &"" else null
-		follow_age = 0.0
+		if not (actor.height > 0 and part.preserve_follow and follow_source and actor.skills[follow_source.follow_up].allow_air):
+			stage = stage + 1 if slot != &"" else 1
+			follow_slot = skill_slot
+			follow_source = part if part.follow_up != &"" else null
+			follow_age = 0.0
 	elif next != State.MOVE:
 		_clear_follow()
 		skill_slot = &""
@@ -102,9 +106,12 @@ func execute(key: StringName, direction: int) -> void:
 		return
 	if key == &"guard" and (actor.guarding or actor.guard <= 0):
 		return
+	var following := follow_source != null and key == follow_slot
 	if (actor.height > 0 or actor.lift_speed > 0) and key not in [&"attack", &"dodge"]:
-		return
-	if follow_source and key == skill_slot:
+		var part := actor.skills.get(follow_source.follow_up if following else key) as SkillData
+		if not part or not part.allow_air:
+			return
+	if following:
 		if not can_input_follow():
 			return
 		if not follow_ready():
@@ -135,7 +142,8 @@ func execute(key: StringName, direction: int) -> void:
 	if direction != 0:
 		actor.facing = direction
 	if key == &"jump":
-		_clear_follow()
+		if not follow_source or not actor.skills[follow_source.follow_up].allow_air:
+			_clear_follow()
 		release_guard()
 		transition(State.MOVE)
 		actor.lift_speed = actor.data.jump_speed
@@ -146,6 +154,7 @@ func execute(key: StringName, direction: int) -> void:
 	if key == &"attack":
 		var retaliate := actor.counter_left > 0
 		if retaliate:
+			actor.face_attacker()
 			actor.combo = actor.data.combo.size() - 1
 		elif state == State.COMBO:
 			actor.combo = (actor.combo + 1) % actor.data.combo.size()
@@ -168,7 +177,7 @@ func process_commands(dt: float, direction: int) -> void:
 		execute(held, pending_direction)
 	actor._tick_defense(dt)
 	if buffered != &"":
-		if follow_source and buffered == skill_slot:
+		if follow_source and buffered == follow_slot:
 			if follow_ready():
 				execute(buffered, buffer_direction)
 		elif can_cancel():
@@ -193,7 +202,7 @@ func advance(dt: float, direction: int, running: bool) -> void:
 			actor._tick_action(dt, direction)
 	if follow_source:
 		follow_age += dt
-		if buffered == skill_slot and follow_ready():
+		if buffered == follow_slot and follow_ready():
 			if not actor.hitstop:
 				execute(buffered, buffer_direction)
 		elif follow_age > follow_source.follow_close + 0.000001:

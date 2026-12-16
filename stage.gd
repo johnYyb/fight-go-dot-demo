@@ -8,6 +8,7 @@ const Wave = preload("res://wave_data.gd")
 const Spawn = preload("res://spawn_data.gd")
 const Enemy = preload("res://enemy.gd")
 const Roster = preload("res://roster.gd")
+const HUD = preload("res://hud.gd")
 const SCREEN := Vector2(640, 360)
 const EDGE := 44.0
 const SPAWN_MARGIN := 40.0
@@ -34,6 +35,7 @@ var title_label: Label
 var go_label: Label
 var banner_label: Label
 var overlay: Control
+var result_buttons: Array[Button] = []
 var font := SystemFont.new()
 
 func _ready() -> void:
@@ -146,6 +148,8 @@ func _start_wave() -> void:
 
 func _spawn(entry: Spawn) -> void:
 	var enemy := Enemy.make(entry.enemy)
+	enemy.swung.connect(arena.audio.play.bind(arena.Audio.SWING))
+	enemy.defeated.connect(arena.audio.play.bind(arena.Audio.FALL).unbind(1))
 	enemy.team = 1
 	enemy.max_attackers = stage.max_attackers
 	enemy.bounds = enemy_bounds()
@@ -173,6 +177,7 @@ func tick(dt: float) -> void:
 		return
 	if state != &"playing" or arena.freeze > 0:
 		return
+	dt *= arena.combat_speed()
 	clock += dt
 	if banner_time > 0:
 		banner_time -= dt
@@ -197,6 +202,26 @@ func tick(dt: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	tick(dt)
+
+func _input(event: InputEvent) -> void:
+	if state not in [&"won", &"lost"] or event.is_echo() or not event.is_pressed():
+		return
+	var choice := -1
+	if event.is_action_pressed(&"retry_stage"):
+		choice = 0
+	elif event.is_action_pressed(&"back"):
+		choice = 1
+	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up"):
+		result_buttons[0].grab_focus()
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down"):
+		result_buttons[1].grab_focus()
+	elif event.is_action_pressed(&"ui_accept"):
+		choice = 1 if result_buttons[1].has_focus() else 0
+	else:
+		return
+	get_viewport().set_input_as_handled()
+	if choice >= 0:
+		result_buttons[choice].pressed.emit()
 
 func _panel(heading: String, tint: Color, subtitle: String) -> void:
 	overlay = Control.new()
@@ -226,19 +251,33 @@ func _panel(heading: String, tint: Color, subtitle: String) -> void:
 	sub.add_theme_font_override("font", font)
 	sub.add_theme_font_size_override("font_size", 13)
 	overlay.add_child(sub)
-	var labels := ["重新挑战", "返回英雄大厅"]
+	var labels := [HUD.key_label(&"retry_stage") + "  重新挑战", HUD.key_label(&"back") + "  返回英雄大厅"]
 	var actions := [_retry, _back]
+	result_buttons.clear()
 	for i in 2:
 		var button := Button.new()
 		button.text = labels[i]
+		button.pressed.connect(arena.audio.play.bind(arena.Audio.UI))
 		button.position = Vector2(180 + i * 150, 190)
 		button.size = Vector2(130, 34)
 		button.add_theme_font_override("font", font)
 		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(actions[i])
 		overlay.add_child(button)
+		result_buttons.append(button)
+	result_buttons[0].grab_focus()
+	var hint := Label.new()
+	hint.text = "方向键选择  ·  回车确认"
+	hint.add_theme_font_override("font", font)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.modulate = Color("c8d7ee")
+	hint.position = Vector2(0, 235)
+	hint.size.x = SCREEN.x
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overlay.add_child(hint)
 
 func _freeze_arena() -> void:
+	arena.audio.music.stop()
 	arena.process_mode = Node.PROCESS_MODE_DISABLED
 	go_label.hide()
 

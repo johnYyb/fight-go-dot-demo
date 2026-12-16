@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="HitEffectData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
+[ext_resource type="AudioStream" path="res://assets/audio/heavy.wav" id="heavy"]
+
+[resource]
+script = ExtResource("effect")
+hitstop = 0.11
+shake_strength = 5.0
+shake_duration = 0.15
+hit_flash = 0.2
+burst_size = 132.0
+hit_sound = ExtResource("heavy")
+knockback = 46
+hit_stun = 0.75

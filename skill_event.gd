@@ -10,6 +10,8 @@ enum Kind { DASH, MELEE, PROJECTILE, AREA, RETURNING_DISC, STEER, OFFSET, VOLLEY
 ## 相对于技能基础伤害的倍率。
 @export var damage_scale := 1.0
 @export var push := 0
+@export var attack_box: AttackBox
+@export var hit_effect: HitEffectData
 @export_group("位移")
 @export var travel := 0.0
 ## 非负时，从动作起点向最近的前方目标靠近，保留指定间距。
@@ -29,6 +31,8 @@ enum Kind { DASH, MELEE, PROJECTILE, AREA, RETURNING_DISC, STEER, OFFSET, VOLLEY
 @export_range(1, 100) var count := 1
 
 func valid(contact: float, active_end: float, cancel_from: float) -> bool:
+	if (attack_box and not attack_box.valid()) or (hit_effect and not hit_effect.valid()):
+		return false
 	var first := contact if start == -1 else start
 	var last := active_end if end == -1 else end
 	if first < 0 or first > cancel_from or damage_scale < 0 or kind not in Kind.values():

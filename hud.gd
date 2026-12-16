@@ -7,6 +7,7 @@ signal guard_released
 
 const Hero = preload("res://hero_data.gd")
 const Fighter = preload("res://fighter.gd")
+const Chain = preload("res://hit_chain.gd")
 var left: Button
 var right: Button
 var counter: Button
@@ -26,6 +27,9 @@ var keys: Dictionary
 var guard_bar: ColorRect
 var guard_button: Button
 var feedback: Label
+var counter_prompt: Label
+var chain_label: Label
+var chain_bar: ColorRect
 
 ## 输入动作当前绑定的第一个键盘按键名称。
 static func key_label(action: StringName) -> String:
@@ -82,6 +86,16 @@ func _ready() -> void:
 	guard_bar = _rect(Rect2(58, 51, 150, 3), Color("82ccff"))
 	_button(Rect2(358, 12, 108, 32), key_label(&"back") + "  英雄大厅").pressed.connect(back_requested.emit)
 	feedback = _label(Vector2(230, 51), "")
+	counter_prompt = _label(Vector2(170, 101), "")
+	counter_prompt.size.x = 300
+	counter_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	counter_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counter_prompt.add_theme_font_size_override("font_size", 19)
+	counter_prompt.modulate = Color("ffdf75")
+	chain_label = _label(Vector2(14, 67), "")
+	chain_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chain_label.add_theme_font_size_override("font_size", 15)
+	chain_bar = _rect(Rect2(14, 91, 0, 2), Color("ffdb73"))
 	status = _label(Vector2(58, 11), "")
 	_rect(Rect2(491, 8, 141, 54), Color("101831e6"))
 	damage = _label(Vector2(502, 11), "")
@@ -123,6 +137,13 @@ func select_hero(data: Hero, next: Hero) -> void:
 		captions[action].text = base_captions[action]
 		captions[action].modulate = Color.WHITE
 
+func refresh_chain(chain: Chain) -> void:
+	chain_label.visible = chain.count > 0
+	chain_bar.size.x = 140.0 * chain.remaining / Chain.WINDOW
+	if chain.count > 0:
+		chain_label.text = "%s   %d HIT   ·   %d 伤害" % [chain.rank, chain.count, chain.damage]
+		chain_label.modulate = Color("ffdb73") if chain.count >= 7 else Color("a6f6ff")
+
 func refresh(hero: Fighter, total: int) -> void:
 	hp.size.x = 150.0 * hero.hp / hero.data.max_hp
 	guard_bar.size.x = 150.0 * hero.guard / hero.data.guard_max
@@ -131,8 +152,9 @@ func refresh(hero: Fighter, total: int) -> void:
 		feedback.text = "完美防反 · 无敌 %.1f 秒" % hero.immune
 	elif hero.guarding:
 		feedback.text = "招架中" if hero.parry_left > 0 else "防御中"
-	if hero.counter_left > 0:
-		feedback.text += "  %s 反击" % key_label(&"attack")
+	counter_prompt.visible = hero.counter_left > 0 and not hero.settings.auto
+	if counter_prompt.visible:
+		counter_prompt.text = "完美防反   [ %s ]  强力反击" % key_label(&"attack")
 	rage.size.x = 1.5 * hero.rage
 	status.text = "HP %d/%d   怒气 %d" % [hero.hp, hero.data.max_hp, hero.rage]
 	damage.text = "累计伤害   %d" % total
@@ -142,7 +164,7 @@ func refresh(hero: Fighter, total: int) -> void:
 		var b := buttons[key]
 		var follow := hero.machine.follow_source
 		var caption := captions[slot]
-		if follow and key == hero.machine.skill_slot:
+		if follow and key == hero.machine.follow_slot:
 			var ready := hero.machine.follow_ready()
 			b.disabled = not hero.machine.can_input_follow()
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -152,6 +174,9 @@ func refresh(hero: Fighter, total: int) -> void:
 			continue
 		caption.text = base_captions[slot]
 		caption.modulate = Color.WHITE
+		if key == &"attack" and counter_prompt.visible:
+			caption.text = key_label(slot) + " 反击"
+			caption.modulate = Color("ffdf75")
 		var cd: float = hero.cooldowns.get(key, 0.0)
 		b.disabled = cd > 0 or (key == &"dodge" and hero.action == key) or (key == hero.data.ultimate and hero.rage < 100)
 		b.text = "%.1f" % (ceilf(cd * 10) / 10) if cd > 0 else ""

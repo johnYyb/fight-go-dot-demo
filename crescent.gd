@@ -4,6 +4,10 @@ const FX = preload("res://combat_fx.gd")
 var velocity: Vector2
 var damage: int
 var ultimate: bool
+var attack_box: AttackBox
+var effect: HitEffectData
+var facing := 1
+var push := 0
 var kind: StringName
 var blade: Sprite2D
 var age := 0.0

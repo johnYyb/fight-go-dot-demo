@@ -1,4 +1,7 @@
-[gd_resource type="Resource" load_steps=66 format=3]
+[gd_resource type="Resource" load_steps=74 format=3]
+
+[ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
+[ext_resource type="Script" path="res://attack_box.gd" id="box"]
 
 [ext_resource type="Script" path="res://hero_data.gd" id="hero"]
 [ext_resource type="Script" path="res://animation_data.gd" id="clip"]
@@ -192,10 +195,32 @@ end = 0.4
 travel = 138.0
 stop_gap = 32.0
 
+[sub_resource type="Resource" id="Launcher"]
+script = ExtResource("effect")
+knockup = 420.0
+knockback = 5
+burst_size = 64.0
+
+[sub_resource type="Resource" id="Slam"]
+script = ExtResource("effect")
+slam = true
+hitstop = 0.09
+shake_strength = 4.0
+shake_duration = 0.12
+hit_flash = 0.15
+burst_size = 108.0
+
+[sub_resource type="Resource" id="DiveBox"]
+script = ExtResource("box")
+center = Vector2(42, -77)
+size = Vector2(96, 154)
+
 [sub_resource type="Resource" id="Pierce"]
 script = ExtResource("event")
 kind = 1
 push = 38
+attack_box = SubResource("DiveBox")
+hit_effect = SubResource("Slam")
 
 [sub_resource type="Resource" id="Rush1"]
 script = ExtResource("skill")
@@ -215,6 +240,7 @@ follow_close = 1.0
 [sub_resource type="Resource" id="Rush2"]
 script = ExtResource("skill")
 title = "挑月"
+hit_effect = SubResource("Launcher")
 timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("Slice")])
 duration = 0.4
 contact = 0.38
@@ -223,25 +249,46 @@ ratio = 1.6
 reach = 84.0
 follow_up = &"dash3"
 follow_open = 0.28
-follow_close = 1.0
+follow_close = 2.4
 
 [sub_resource type="Resource" id="Rush3"]
 script = ExtResource("skill")
 title = "断影"
+allow_air = true
+dive = true
 timeline = Array[ExtResource("event")]([SubResource("LastStep"), SubResource("Pierce")])
 duration = 0.5
 ratio = 2.2
 reach = 90.0
 
+[sub_resource type="Resource" id="WhirlBox"]
+script = ExtResource("box")
+shape = 1
+center = Vector2(0, -46)
+radius = 84.0
+
+[sub_resource type="Resource" id="Flurry"]
+script = ExtResource("effect")
+hitstop = 0.025
+shake_strength = 1.0
+shake_duration = 0.025
+knockback = 0
+hit_stun = 0.21
+
 [sub_resource type="Resource" id="WhirlHits"]
 script = ExtResource("event")
 kind = 3
+attack_box = SubResource("WhirlBox")
+hit_effect = SubResource("Flurry")
 start = 0.0
 count = 6
 
 [sub_resource type="Resource" id="Whirl"]
 script = ExtResource("skill")
 title = "刃旋"
+allow_air = true
+hover = true
+preserve_follow = true
 icon = ExtResource("spin_icon")
 timeline = Array[ExtResource("event")]([SubResource("WhirlHits")])
 duration = 1.2
@@ -276,8 +323,17 @@ start = 0.3125
 end = 0.46
 damage_scale = 0.4
 
+[sub_resource type="Resource" id="Finisher"]
+script = ExtResource("effect")
+hitstop = 0.15
+shake_strength = 5.0
+shake_duration = 0.18
+hit_stun = 0.65
+burst_size = 124.0
+
 [sub_resource type="Resource" id="SecondDiagonal"]
 script = ExtResource("event")
+hit_effect = SubResource("Finisher")
 kind = 1
 start = 0.5
 end = 0.73

@@ -3,6 +3,9 @@ extends Node2D
 
 const Hurtbox = preload("res://hurtbox.gd")
 const FX = preload("res://combat_fx.gd")
+const Air = preload("res://air_reaction.gd")
+var air := Air.new()
+var stun := 0.0
 const MAX_HP := 3000
 const COUNTER_INTERVAL := 2.4
 const COUNTER_WARNING := 1.85
@@ -26,6 +29,9 @@ func _ready() -> void:
 	add_child(hurtbox)
 
 func reset() -> void:
+	air = Air.new()
+	hurtbox.position.y = 0
+	stun = 0
 	hp = MAX_HP
 	position.x = home_x
 	knockback = 0
@@ -35,13 +41,17 @@ func reset() -> void:
 	counter_time = 0
 	queue_redraw()
 
-func take_hit(amount: int, push := 0, source: Node2D = null) -> bool:
+func take_hit(amount: int, push := 0, source: Node2D = null, effect: HitEffectData = null) -> bool:
+	if air.protected():
+		return false
+	air.hit(effect)
+	stun = maxf(0, effect.hit_stun) if effect else 0.0
 	hp = maxi(0, hp - amount)
-	flash = 0.11
+	flash = effect.hit_flash if effect else 0.11
 	var away := 1.0
 	if source:
 		away = signf(global_position.x - source.global_position.x)
-	knockback = push if push else away * 6
+	knockback = push if push or (effect and effect.knockback == 0) else away * 6
 	recoil = away * (0.18 if absi(push) >= 30 else 0.09)
 	rotation = recoil
 	queue_redraw()
@@ -49,10 +59,13 @@ func take_hit(amount: int, push := 0, source: Node2D = null) -> bool:
 
 ## 命中前的状态：回正、闪白衰减和反击计时。
 func update_state(dt: float, counter_enabled: bool) -> void:
+	air.tick(dt)
+	hurtbox.position.y = -air.height
+	stun = maxf(0, stun - dt)
 	recoil = move_toward(recoil, 0, dt * 1.1)
 	rotation = recoil
 	flash = maxf(0, flash - dt)
-	if counter_enabled:
+	if counter_enabled and air.phase == &"" and stun <= 0:
 		counter_time += dt
 		if counter_time >= COUNTER_INTERVAL:
 			counter_time = 0
@@ -69,18 +82,20 @@ func update_motion(dt: float) -> void:
 		var step := move_toward(0.0, knockback, 290 * dt)
 		position.x = clampf(position.x + step, bounds.x, bounds.y)
 		knockback -= step
-	elif flash == 0:
+	elif flash == 0 and air.phase == &"":
 		position.x = move_toward(position.x, home_x, dt * 45)
 		if hp == 0:
 			hp = MAX_HP
 
 func _draw() -> void:
 	FX.shadow(self)
+	draw_set_transform(Vector2(0, -air.height), 0)
 	draw_rect(Rect2(-32, -98, 64, 7), Color("221629"))
 	draw_rect(Rect2(-31, -97, 62.0 * hp / MAX_HP, 5), Color("ff5864"))
 	if counter_time > COUNTER_WARNING:
 		draw_rect(Rect2(-COUNTER_RANGE, -5, COUNTER_RANGE * 2, 6), Color("ff433bb0"))
 		draw_string(ThemeDB.fallback_font, Vector2(-4, -96), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.ORANGE_RED)
+	draw_set_transform(Vector2(0, -air.height), air.tilt())
 	var shine := clampf(flash * 8, 0, 0.85)
 	var edge := Color("442433").lerp(Color.WHITE, shine)
 	for box: Rect2 in [Rect2(-7, -85, 14, 84), Rect2(-34, -63, 68, 12), Rect2(-25, -9, 50, 9)]:

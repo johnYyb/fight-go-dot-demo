@@ -14,6 +14,7 @@ const Attack = preload("res://enemy_attack.gd")
 @export var hurtbox_size := Vector2(36, 85)
 ## 出招期间不会被普通攻击打断，也不会被击退；完美防反仍然有效。
 @export var armor := false
+@export var launch_immune := false
 @export var stun_time := 0.35
 ## 两次出招之间的最短间隔。
 @export var cooldown := 1.2

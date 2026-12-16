@@ -21,6 +21,15 @@ func advance(frames: int) -> void:
 		stage.tick(1.0 / 60)
 		arena._physics_process(1.0 / 60)
 
+func press_key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	root.push_input(key)
+	key.pressed = false
+	root.push_input(key)
+
 func boot(config: StageData = null, hero_id := "knight") -> void:
 	stage = StageScene.instantiate()
 	if config:
@@ -75,11 +84,31 @@ func run() -> void:
 	check_enemy_combat()
 	check_parry_and_unblockable()
 	check_armor_and_slots()
+	check_launch()
 	await check_camera_and_waves()
 	await check_full_run()
 	await check_defeat_and_retry()
 	print("Stage checks passed")
 	quit()
+
+func check_launch() -> void:
+	boot()
+	assert(not arena.debug_panel)
+	var effect := HitEffectData.new()
+	effect.knockup = 360
+	var grunt := add_enemy(foe(), 400)
+	var boss := add_enemy(foe("warlord"), 520)
+	assert(grunt.take_hit(1, 0, hero, effect) and boss.take_hit(1, 0, hero, effect))
+	advance(10)
+	assert(grunt.state == &"airborne" and grunt.hurtbox.position.y < -20)
+	assert(boss.hp == boss.data.max_hp - 1 and boss.hurtbox.position.y == 0)
+	advance(35)
+	assert(grunt.state == &"down" and not grunt.take_hit(1))
+	advance(22)
+	assert(grunt.state == &"rising" and not grunt.take_hit(1))
+	advance(16)
+	assert(grunt.is_alive() and grunt.take_hit(1))
+	shutdown()
 
 func check_resources() -> void:
 	var castle := load("res://stages/castle_gate.tres") as StageData
@@ -167,6 +196,15 @@ func check_parry_and_unblockable() -> void:
 	advance(20)
 	assert(hero.hp == hero.data.max_hp and hero.immune > 0 and enemy.state == &"hurt")
 	assert(enemy.attack == null and not enemy.unblockable and hero.counter_left > 0)
+	assert(arena.sparks.visible and arena.combat_speed() < 0.3)
+	var before := enemy.state_time
+	advance(12)
+	assert(enemy.state_time - before < 0.06 and arena.hud.counter_prompt.visible)
+	hero.request(&"attack", -1)
+	assert(hero.countering and hero.facing == 1 and arena.combat_speed() == 1)
+	advance(16)
+	assert(not enemy.is_alive() and arena.total == hero.data.power * hero.data.counter_ratio)
+	assert(not arena.hud.counter_prompt.visible and hero.counter_left == 0)
 	shutdown()
 
 	boot()
@@ -276,6 +314,16 @@ func check_camera_and_waves() -> void:
 	assert(not stage.active and not stage.locked and stage.go_label.visible == false and stage.state == &"clearing")
 	advance(80)
 	assert(stage.state == &"won" and is_instance_valid(stage.overlay))
+	var returned := [false]
+	stage.back_requested.connect(func(): returned[0] = true)
+	assert(stage.result_buttons[0].has_focus())
+	press_key(KEY_RIGHT)
+	assert(stage.result_buttons[1].has_focus())
+	press_key(KEY_LEFT)
+	assert(stage.result_buttons[0].has_focus())
+	press_key(KEY_DOWN)
+	press_key(KEY_ENTER)
+	assert(returned[0])
 	await process_frame
 	shutdown()
 
@@ -311,6 +359,10 @@ func check_full_run() -> void:
 	advance(80)
 	assert(stage.state == &"won" and arena.process_mode == Node.PROCESS_MODE_DISABLED)
 	assert(stage.overlay.get_child_count() >= 4)
+	var returned := [false]
+	stage.back_requested.connect(func(): returned[0] = true)
+	press_key(KEY_ESCAPE)
+	assert(returned[0])
 	shutdown()
 
 func check_defeat_and_retry() -> void:
@@ -322,7 +374,7 @@ func check_defeat_and_retry() -> void:
 	advance(100)
 	assert(stage.state == &"lost" and is_instance_valid(stage.overlay))
 	assert(stage.wave_index == 1)
-	stage._retry()
+	press_key(KEY_R)
 	await process_frame
 	arena = stage.arena
 	arena.set_physics_process(false)
