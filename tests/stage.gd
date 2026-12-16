@@ -250,10 +250,19 @@ func check_armor_and_slots() -> void:
 	var before := brute.hp
 	assert(brute.take_hit(50, 30, hero))
 	assert(brute.hp == before - 50 and brute.state == &"windup" and brute.knockback == 0)
+	assert(brute.recoil == 0 and brute.damage_trail == before)
 	brute.stagger(0.8)
 	assert(brute.state == &"hurt" and brute.attack == null)
 	brute.state = &"idle"
 	assert(brute.take_hit(50, 30, hero) and brute.state == &"hurt" and brute.knockback == 30)
+	assert(brute.recoil > 0)
+	brute.tick(0.2)
+	assert(brute.recoil == 0 and brute.damage_trail < before)
+	assert(brute.take_hit(10, -10, hero) and brute.recoil < 0)
+	brute.air.height = 56
+	assert(brute.take_hit(brute.hp, -20, hero))
+	brute.tick(0.3)
+	assert(not brute.is_alive() and brute.air.height == 56 and not brute.is_queued_for_deletion())
 	brute.free()
 	arena.actors.clear()
 	shutdown()

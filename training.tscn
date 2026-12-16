@@ -1,10 +1,14 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://training.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/maps/courtyard.png" id="2"]
 [ext_resource type="Script" path="res://fighter.gd" id="3"]
 [ext_resource type="Script" path="res://hud.gd" id="4"]
 [ext_resource type="Script" path="res://training_dummy.gd" id="5"]
+[ext_resource type="Shader" path="res://assets/maps/courtyard.gdshader" id="6"]
+
+[sub_resource type="ShaderMaterial" id="Courtyard"]
+shader = ExtResource("6")
 
 [node name="Training" type="Node2D"]
 script = ExtResource("1")
@@ -13,6 +17,7 @@ script = ExtResource("1")
 position = Vector2(320, 180)
 
 [node name="Background" type="Sprite2D" parent="."]
+material = SubResource("Courtyard")
 z_index = -20
 texture = ExtResource("2")
 position = Vector2(320, 180)

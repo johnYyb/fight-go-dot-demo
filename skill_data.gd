@@ -23,6 +23,8 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export var ratio := 1.0
 @export var reach := 76.0
 @export var distance := 13.0
+## 普攻蓄势时的视觉回拉距离，不改变攻击框。
+@export_range(0, 16, 0.5) var windup_pixels := 5.0
 @export var push := 13
 @export var attack_box: AttackBox
 @export var hit_effect: HitEffectData

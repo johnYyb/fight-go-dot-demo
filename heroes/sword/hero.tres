@@ -36,6 +36,7 @@ script = ExtResource("6_07v1b")
 trail = 4
 duration = 0.48
 contact = 0.5
+windup_pixels = 8.0
 ratio = 1.7
 reach = 95.0
 distance = 34.0

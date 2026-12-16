@@ -28,6 +28,9 @@ var next_attack: Attack
 var cooldown := 0.0
 var knockback := 0.0
 var flash := 0.0
+var recoil := 0.0
+var damage_trail := 0.0
+var trail_hold := 0.0
 var stun := 0.0
 var facing := -1
 var bounds := Vector2(44, 596)
@@ -45,6 +48,7 @@ static func make(config: Data) -> Enemy:
 
 func _ready() -> void:
 	hp = data.max_hp
+	damage_trail = hp
 	hurtbox.team = team
 	hurtbox.receiver = self
 	hurtbox.size = data.hurtbox_size * data.body_scale
@@ -106,11 +110,15 @@ func tick(dt: float) -> void:
 	flash = maxf(0, flash - dt)
 	cooldown = maxf(0, cooldown - dt)
 	if state == &"dead":
-		modulate.a = 1.0 - smoothstep(0.35, DEATH_TIME, state_time)
+		modulate.a = 1.0 - smoothstep(0.4, DEATH_TIME, state_time)
 		if state_time >= DEATH_TIME:
 			queue_free()
 		queue_redraw()
 		return
+	recoil = move_toward(recoil, 0, dt * 1.8)
+	trail_hold = maxf(0, trail_hold - dt)
+	if trail_hold == 0:
+		damage_trail = move_toward(damage_trail, hp, data.max_hp * dt * 1.6)
 	if not is_zero_approx(knockback):
 		var step := move_toward(0.0, knockback, 290 * dt)
 		position.x = clampf(position.x + step, bounds.x, bounds.y)
@@ -189,15 +197,21 @@ func take_hit(amount: int, push := 0, source: Node2D = null, effect: HitEffectDa
 	if state in [&"dead", &"spawn"] or air.protected():
 		return false
 	hp = maxi(0, hp - amount)
+	trail_hold = 0.13
+	queue_redraw()
 	flash = effect.hit_flash if effect else 0.11
+	var away := signf(global_position.x - source.global_position.x) if source else -float(facing)
+	if push:
+		away = signi(push)
 	if hp == 0:
-		_die(push)
+		_die(away)
 		return true
 	var committed: bool = data.armor and state in [&"windup", &"strike"]
 	if committed:
 		flash = ARMOR_FLASH
 		return true
-	knockback = push if push or (effect and effect.knockback == 0) else (signf(global_position.x - source.global_position.x) * 6 if source else 0.0)
+	recoil = away * (0.32 if absi(push) >= 30 else 0.17)
+	knockback = push if push or not source or (effect and effect.knockback == 0) else away * 6
 	attack = null
 	unblockable = false
 	stun = effect.hit_stun if effect and effect.hit_stun >= 0 else data.stun_time
@@ -215,11 +229,11 @@ func stagger(seconds: float) -> void:
 	stun = seconds
 	cooldown = maxf(cooldown, 0.4)
 	flash = 0.2
+	recoil = -facing * 0.28
 	_enter(&"hurt")
 
-func _die(push: int) -> void:
-	air = Air.new()
-	knockback = push * 1.5
+func _die(away: float) -> void:
+	recoil = away
 	attack = null
 	unblockable = false
 	hurtbox.receiver = null
@@ -228,10 +242,20 @@ func _die(push: int) -> void:
 	_enter(&"dead")
 	defeated.emit(self)
 
+func _draw_fragments(t: float) -> void:
+	var spread := 1 - (1 - t) * (1 - t)
+	for i in 40:
+		var origin := Vector2(i * 17 % 25 - 12, -(i * 31 % 82) - 5)
+		var drift := Vector2(recoil * (15 + i % 7 * 6) + sin(i * 2.4) * 37, -12 - i * 13 % 47)
+		var point := origin + drift * spread + Vector2.DOWN * (t * t * 24)
+		var size := (4 + i % 6) * (1 - t)
+		var tint := data.accent if i % 3 == 0 else data.color
+		draw_rect(Rect2(point.round(), Vector2.ONE * size), tint.lerp(Color.WHITE, (1 - t) * 0.6))
+
 func _draw() -> void:
 	var s := data.body_scale
-	draw_set_transform(Vector2.ZERO, 0, Vector2(s, s))
-	FX.shadow(self)
+	if state != &"dead" or state_time < 0.23:
+		FX.shadow(self)
 	var shine := clampf(flash * 8, 0, 0.85)
 	var cloth := data.color.lerp(Color.WHITE, shine)
 	var trim := data.accent.lerp(Color.WHITE, shine)
@@ -250,11 +274,22 @@ func _draw() -> void:
 			swing = 0.9
 		&"dead":
 			swing = 1.4
-	var lean := -0.14 * windup + (0.22 if state == &"strike" else 0.0) + (-0.2 if state == &"hurt" else 0.0)
+	var lean := -0.14 * windup + (0.22 if state == &"strike" else 0.0)
+	var angle := (lean - air.tilt()) * facing + recoil
+	var origin := Vector2(0, -2 * s - air.height)
+	var scale_factor := 1.0
 	if state == &"dead":
-		lean = lerpf(0.0, 1.45, smoothstep(0.0, 0.5, state_time))
+		angle = recoil * 0.32
+		origin.x = recoil * 12 * smoothstep(0, 0.16, state_time)
+		if state_time > 0.09:
+			draw_set_transform(origin, angle, Vector2.ONE * s)
+			_draw_fragments(clampf((state_time - 0.09) / (DEATH_TIME - 0.09), 0, 1))
+			scale_factor = 1 - smoothstep(0.09, 0.23, state_time)
+			if scale_factor <= 0:
+				return
+			origin.y -= 42 * s * (1 - scale_factor)
 	var stride := sin(walk_time * 9.0) * 8.0 if state == &"approach" else 0.0
-	draw_set_transform(Vector2(0, -2 * s - air.height), (lean - air.tilt()) * facing, Vector2(facing * s, s))
+	draw_set_transform(origin, angle, Vector2(facing * s, s) * scale_factor)
 	draw_rect(Rect2(-9 + stride, -34, 8, 34), dark)
 	draw_rect(Rect2(1 - stride, -34, 8, 34), dark.lightened(0.08))
 	draw_rect(Rect2(-12, -66, 24, 36), cloth)
@@ -283,6 +318,7 @@ func _draw() -> void:
 		var width := 34.0 * maxf(s, 1.0) * (1.6 if data.show_name else 1.0)
 		var top := -(data.hurtbox_size.y * s + 14) - air.height
 		draw_rect(Rect2(-width / 2 - 1, top - 1, width + 2, 6), Color("221629"))
+		draw_rect(Rect2(-width / 2, top, width * damage_trail / data.max_hp, 4), Color("fff1ba"))
 		draw_rect(Rect2(-width / 2, top, width * hp / data.max_hp, 4), Color("ff5864") if not data.show_name else Color("ff9a3d"))
 		if data.show_name:
 			draw_string(ThemeDB.fallback_font, Vector2(-width / 2, top - 5), data.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffe5a1"))

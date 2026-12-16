@@ -8,6 +8,7 @@ signal hit(target: Hurtbox, damage: int, push: int)
 signal impact(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool)
 signal attack_region(area: Rect2, circle: bool)
 signal action_started(key: StringName)
+signal kicked_dust(point: Vector2, direction: int)
 
 signal parried
 signal defeated
@@ -106,6 +107,7 @@ func select_hero(hero: Hero) -> void:
 		rig = null
 	if data.use_rig:
 		rig = data.create_rig()
+		rig.echo_color = data.accent
 		rig.z_index = -7
 		add_child(rig)
 	else:
@@ -164,8 +166,9 @@ func _draw_trail() -> void:
 		return
 	var shape := skills[action].trail
 	var t: float = elapsed / skills[action].duration
-	var sweep := smoothstep(0.15, 0.62, t)
-	var fade := 1.0 - smoothstep(0.62, 0.94, t)
+	var contact := skills[action].contact
+	var sweep := smoothstep(-0.14, 0.14, t - contact)
+	var fade := 1.0 - smoothstep(0.10, 0.34, t - contact)
 	if sweep <= 0 or fade <= 0:
 		return
 	var tint := data.accent
@@ -426,6 +429,7 @@ func tick(dt: float, direction: int, running := false) -> void:
 	for key in cooldowns:
 		cooldowns[key] = maxf(0.0, cooldowns[key] - dt)
 	var airborne_skill := skills[action] if state == State.SKILL and start_height > 0 else null
+	var previous_height := height
 	if airborne_skill and airborne_skill.dive:
 		height = start_height * (1 - smoothstep(0, maxf(0.001, airborne_skill.duration * airborne_skill.contact), elapsed + dt))
 		lift_speed = 0
@@ -438,6 +442,8 @@ func tick(dt: float, direction: int, running := false) -> void:
 		height = maxf(0, height + lift_speed * dt)
 		if height == 0:
 			lift_speed = 0
+	if previous_height > 0 and height == 0:
+		kicked_dust.emit(position, 0)
 	hurtbox.position.y = -height
 	if rig and state != State.SKILL:
 		rig.position = Vector2(0, -height)
@@ -450,14 +456,16 @@ func _tick_action(dt: float, direction: int) -> void:
 	var t := minf(1.0, elapsed / skill.duration)
 	var offset := Vector2.ZERO
 	var zoom := 1.0
-	if (state == State.DODGE and rig) or (state == State.COMBO and t > 0.25 and t < 0.55):
+	if state == State.DODGE or (state == State.COMBO and absf(t - skill.contact) < 0.14):
 		_echo()
 	match state:
 		State.COMBO:
 			_tick_combo(skill, dt, t)
+			offset.x = facing * skill.windup_pixels * _combo_pose(t, skill.contact)
 		State.DODGE:
 			_tick_dodge(skill, t)
-			zoom = 1 - 0.32 * sin(PI * t)
+			if data.dodge_roll:
+				zoom = 1 - 0.32 * sin(PI * t)
 		State.SKILL:
 			offset = timeline.advance(self, skill, previous, t, direction)
 	var clip := skill.clip_at(action, t) if state == State.SKILL else action
@@ -470,20 +478,31 @@ func _tick_action(dt: float, direction: int) -> void:
 	if t >= 1.0:
 		machine.complete()
 
+func _combo_pose(t: float, contact: float) -> float:
+	if t >= contact:
+		return 0.6 * (1 - smoothstep(0, 0.2, t - contact))
+	var pull := contact * 0.6
+	return -smoothstep(0, pull, t) + 1.6 * smoothstep(pull, contact, t)
+
 func _echo() -> void:
 	if elapsed - last_echo < 0.045:
 		return
 	if rig:
 		rig.echo()
 	else:
-		FX.echo(body)
+		FX.echo(body, data.accent)
 	last_echo = elapsed
 
 func _tick_move(dt: float, direction: int, running: bool) -> void:
 	_reset_pose()
 	var previous_x := position.x
 	var pace := 1.0 if running else data.walk_ratio
-	speed_x = move_toward(speed_x, direction * data.speed * pace, dt * (data.acceleration if direction else data.braking))
+	var rate := data.acceleration if direction else data.braking
+	if direction * speed_x < 0:
+		if height == 0 and absf(speed_x) > data.speed * data.walk_ratio:
+			kicked_dust.emit(position, -direction)
+		rate *= data.turn_boost
+	speed_x = move_toward(speed_x, direction * data.speed * pace, dt * rate)
 	if direction != 0 and (not data.use_rig or direction * speed_x >= 0):
 		facing = direction
 	_move_to(position.x + speed_x * dt)
@@ -501,9 +520,10 @@ func _tick_move(dt: float, direction: int, running: bool) -> void:
 	_pose(clip, data.frame_data(clip).frame_at(animation_time, 0.09 if direction else 0.16))
 
 func _tick_dodge(skill: Skill, t: float) -> void:
-	_move_to(start_x + facing * skill.distance * smoothstep(0.0, 1.0, t))
-	if not data.use_rig:
-		body.rotation = facing * TAU * smoothstep(0.0, 1.0, t)
+	var progress := lerpf(smoothstep(0, 1, t), 1 - pow(1 - t, 3), data.dodge_burst)
+	_move_to(start_x + facing * skill.distance * progress)
+	if not data.use_rig and data.dodge_roll:
+		body.rotation = facing * TAU * progress
 
 func _tick_combo(skill: Skill, dt: float, t: float) -> void:
 	var contact := skill.contact

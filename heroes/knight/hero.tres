@@ -112,6 +112,7 @@ duration = 0.46
 ratio = 1.6
 reach = 82.0
 distance = 34.0
+windup_pixels = 10.0
 push = 38
 
 [sub_resource type="Resource" id="Resource_20wo7"]
@@ -242,6 +243,7 @@ skills = Dictionary[StringName, ExtResource("18_yu8tg")]({
 })
 parry_window = 0.4
 immunity = 1.0
+dodge_roll = true
 counter_window = 1.2
 reduction = 0.9
 guard_max = 150.0

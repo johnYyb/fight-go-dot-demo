@@ -4,6 +4,8 @@ extends Resource
 @export var hitstop := 0.05
 @export var shake_strength := 2.0
 @export var shake_duration := 0.05
+## 负数根据击退强度决定，0 关闭镜头推进。
+@export_range(-1, 6, 0.5, "suffix:%") var zoom_percent := -1.0
 @export var hit_flash := 0.11
 @export var burst_size := 0.0
 @export var hit_sound: AudioStream
@@ -15,6 +17,8 @@ extends Resource
 @export var slam := false
 
 func valid() -> bool:
+	if not (-1 <= zoom_percent and zoom_percent <= 6):
+		return false
 	for value: float in [hitstop, shake_strength, shake_duration, hit_flash, burst_size, knockup]:
 		if not is_finite(value) or value < 0:
 			return false

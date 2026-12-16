@@ -145,6 +145,7 @@ push = 9
 
 [sub_resource type="Resource" id="Cut4"]
 script = ExtResource("skill")
+windup_pixels = 9.0
 duration = 0.42
 trail = 3
 ratio = 1.55
@@ -365,6 +366,8 @@ categories = Array[ExtResource("category")]([ExtResource("agile"), ExtResource("
 max_hp = 880
 speed = 212.0
 acceleration = 4200.0
+turn_boost = 3.0
+dodge_burst = 0.85
 sprite_offset = Vector2(0, -46)
 animations = Dictionary[StringName, ExtResource("clip")]({
 &"idle": SubResource("Idle"),

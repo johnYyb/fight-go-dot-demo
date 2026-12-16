@@ -246,7 +246,7 @@ func echo() -> void:
 	get_parent().add_child(ghost)
 	ghost.top_level = true
 	ghost.global_transform = global_transform
-	ghost.modulate = Color("ff467441")
+	ghost.modulate = Color(echo_color, 0.32)
 	ghost.z_index = -17
 	var layers: Array[Node2D] = [fabric]
 	layers.append_array(parts)

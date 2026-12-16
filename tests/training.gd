@@ -203,9 +203,11 @@ func run() -> void:
 	check_multi_target(knight, sword)
 	var shade := heroes.find_custom(func(item): return item.id == "shade")
 	assert(shade >= 0)
+	check_agility(shade)
 	check_air_chain(shade)
 	check_attack_boxes(knight)
 	check_projectile_feedback(sword)
+	check_attack_pose(knight, sword)
 	check_combat_debug(knight)
 	check_parry_feedback(knight)
 	check_respawn(knight)
@@ -213,6 +215,31 @@ func run() -> void:
 	await process_frame
 	print("Training checks passed")
 	quit()
+
+func check_agility(index: int) -> void:
+	arena.select_hero(index)
+	var hero := arena.hero
+	var dt := 1.0 / 60
+	for i in 4:
+		hero.tick(dt, 1, true)
+	hero.tick(dt, -1, true)
+	hero.tick(dt, -1, true)
+	assert(hero.speed_x < 0)
+	var start := hero.position.x
+	var evade := hero.skills[&"dodge"]
+	hero.request(&"dodge", 1)
+	hero.tick(evade.duration * 0.25, 0)
+	assert(hero.position.x > start + evade.distance * 0.45 and hero.body.rotation == 0)
+	hero.tick(evade.duration * 0.75, 0)
+	assert(is_equal_approx(hero.position.x, start + evade.distance))
+	hero.request(&"jump", 0)
+	advance(31)
+	hero.request(&"jump", 0)
+	advance(10)
+	assert(hero.lift_speed < 0 and hero.machine.buffered == &"")
+	hero.request(&"jump", 0)
+	advance(6)
+	assert(hero.height > 0 and hero.lift_speed > 0)
 
 func check_attack_boxes(knight: int) -> void:
 	arena.select_hero(knight)
@@ -273,6 +300,21 @@ func check_air_chain(shade: int) -> void:
 	advance(38)
 	assert(target.air.phase == &"" and target.hurtbox.position.y == 0)
 
+func check_attack_pose(knight: int, sword: int) -> void:
+	for index in [knight, sword]:
+		arena.select_hero(index)
+		var hero := arena.hero
+		hero.position.x = arena.dummy.position.x - 60
+		hero.request(&"attack", 1)
+		var contact := hero.skills[hero.action].duration * hero.skills[hero.action].contact
+		var visual: Node2D = hero.rig if hero.rig else hero.body
+		var neutral := visual.position.x
+		hero.tick(contact * 0.6, 0)
+		assert(visual.position.x < neutral and arena.total == 0)
+		hero.tick(contact * 0.4 + 0.001, 0)
+		assert(visual.position.x > neutral and arena.total > 0)
+		assert(arena.camera.zoom == Vector2.ONE)
+
 func check_projectile_feedback(sword: int) -> void:
 	arena.select_hero(sword)
 	var hero := arena.hero
@@ -283,6 +325,7 @@ func check_projectile_feedback(sword: int) -> void:
 	shot.hit_effect.shake_duration = 0.12
 	shot.hit_effect.knockback = 0
 	shot.hit_effect.hit_flash = 0.17
+	shot.hit_effect.zoom_percent = 3.0
 	shot.hit_effect.hit_sound = arena.Audio.PARRY
 	hero.select_hero(custom)
 	hero.position.x = arena.dummy.position.x - 190
@@ -297,8 +340,12 @@ func check_projectile_feedback(sword: int) -> void:
 	assert(arena.chain.count == 1 and not hero.hitstop and arena.shake_left > 0)
 	assert(arena.dummy.knockback == 0 and is_equal_approx(arena.dummy.flash, 0.17))
 	assert(arena.audio.voices.any(func(voice): return voice.stream == shot.hit_effect.hit_sound))
-	advance(9)
+	advance(3)
+	assert(is_equal_approx(arena.camera.zoom.x, 1.03))
+	advance(6)
 	assert(arena.camera.offset == Vector2.ZERO)
+	advance(6)
+	assert(arena.camera.zoom == Vector2.ONE)
 
 func check_combat_debug(knight: int) -> void:
 	arena.select_hero(knight)
@@ -566,6 +613,8 @@ func check_custom_hero(knight: int) -> void:
 	custom.title = "测试英雄"
 	custom.max_hp = 1250
 	custom.power = 140
+	custom.dodge_roll = false
+	custom.dodge_burst = 0.0
 	custom.combo.assign([&"attack2", &"attack1"])
 	assert(custom.valid())
 	Roster.heroes.append(custom)
@@ -579,6 +628,12 @@ func check_custom_hero(knight: int) -> void:
 	hero.request(&"attack", 1)
 	advance(14)
 	assert(hero.action == &"attack1")
+	hero.request(&"dodge", -1)
+	var start := hero.position.x
+	var evade := hero.skills[&"dodge"]
+	hero.tick(evade.duration * 0.25, 0)
+	assert(0 < start - hero.position.x and start - hero.position.x < evade.distance * 0.2)
+	assert(hero.body.rotation == 0)
 	arena.select_hero(knight)
 	Roster.heroes.pop_back()
 	assert(hero.hp == 1000 and hero.data.combo.size() == 3)

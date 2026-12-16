@@ -16,6 +16,7 @@ const PARRY_STOP := 0.08
 const PARRY_SLOW := 0.55
 const Sparks = preload("res://parry_sparks.gd")
 var sparks := Sparks.new()
+var motion_fx := preload("res://motion_fx.gd").new()
 var slow_left := 0.0
 const DOUBLE_TAP_TIME := 0.25
 const MOVE_ACTIONS := {&"move_left": -1, &"move_right": 1}
@@ -40,6 +41,9 @@ var freeze := 0.0
 var total := 0
 var shake_left := 0.0
 var shake_strength := 0.0
+var zoom_peak := 0.0
+var zoom_start := 0.0
+var zoom_age := 0.0
 var chain := Chain.new()
 var audio := Audio.new()
 var debug_panel: DebugPanel
@@ -57,6 +61,9 @@ class MoveListener extends Node:
 		arena._move_event(event)
 
 func _ready() -> void:
+	motion_fx.z_index = 2
+	add_child(motion_fx)
+	hero.kicked_dust.connect(_dust)
 	sparks.z_index = 3
 	add_child(sparks)
 	add_child(audio)
@@ -201,10 +208,15 @@ func _freeze(seconds: float, strength: float, duration: float) -> void:
 		shake_strength = maxf(shake_strength, strength)
 		camera.offset = Vector2(shake_strength, shake_strength * 0.5)
 
+func _dust(point: Vector2, direction: int) -> void:
+	motion_fx.emit(point, direction, hero.data.accent)
+
 func _action_sound(key: StringName) -> void:
 	if hero.state == Fighter.State.COMBO:
 		audio.play(Audio.SWING)
 	elif key == &"dodge":
+		if hero.height == 0:
+			_dust(hero.position, -hero.facing)
 		audio.play(Audio.DODGE)
 	elif hero.state == Fighter.State.SKILL:
 		audio.play(Audio.ULTIMATE if hero.machine.skill_slot == hero.data.ultimate else Audio.SKILL)
@@ -256,10 +268,14 @@ func select_hero(index: int) -> void:
 	backdrop.modulate = Color.WHITE
 	slow_left = 0
 	sparks.hide()
+	motion_fx.bursts.clear()
+	motion_fx.queue_redraw()
 	freeze = 0
 	shake_left = 0
 	shake_strength = 0
 	camera.offset = Vector2.ZERO
+	zoom_peak = 0
+	camera.zoom = Vector2.ONE
 	for target in dummies:
 		target.reset()
 	hud.refresh(hero, total)
@@ -274,6 +290,12 @@ func _physics_process(dt: float) -> void:
 			if get_tree().paused:
 				return
 	sparks.advance(dt)
+	if zoom_peak > 0:
+		zoom_age += dt
+		var amount := lerpf(zoom_start, zoom_peak, smoothstep(0, 0.045, zoom_age))
+		camera.zoom = Vector2.ONE * (1 + amount * (1 - smoothstep(0.055, 0.24, zoom_age)))
+		if zoom_age >= 0.24:
+			zoom_peak = 0
 	if shake_left > 0:
 		shake_left = maxf(0, shake_left - dt)
 		if shake_left <= 0.000001:
@@ -294,6 +316,7 @@ func _physics_process(dt: float) -> void:
 	var speed := combat_speed()
 	slow_left = maxf(0, slow_left - dt) if speed < 1 else 0.0
 	dt *= speed
+	motion_fx.advance(dt, camera.position.x)
 	played_hit = false
 	chain.tick(dt)
 	hud.refresh_chain(chain)
@@ -328,6 +351,15 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultima
 		hero.rage = mini(100, hero.rage + reward)
 	hud.refresh_chain(chain)
 	var heavy := absi(push) >= 30
+	var zoom := 2.5 if heavy else 0.0
+	if effect and effect.zoom_percent >= 0:
+		zoom = effect.zoom_percent
+	if zoom * 0.01 > zoom_peak:
+		zoom_start = camera.zoom.x - 1
+		zoom_peak = zoom * 0.01
+		zoom_age = 0
+	if not effect or effect.burst_size > 0:
+		motion_fx.emit(to_local(target.rect().get_center()), signi(push), hero.data.accent, true)
 	if effect:
 		_freeze(effect.hitstop, effect.shake_strength, effect.shake_duration)
 		if effect.burst_size > 0:

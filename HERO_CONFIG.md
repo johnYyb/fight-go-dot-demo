@@ -36,10 +36,13 @@ heroes/flame/
 | `speed`、`walk_ratio` | 跑速和走速比例。默认 `180 × 0.5 = 90`，即走速 90、跑速 180 |
 | `jump_speed`、`gravity` | 跳跃初速度和重力，默认 420、1120 |
 | `acceleration`、`braking` | 起步加速度和松手急停的减速度，默认 3600、5400 |
+| `turn_boost` | 反向输入时的加速度倍率，范围 1–5，默认 2.5。设为 1 恢复原转向手感 |
+| `dodge_burst` | 闪避位移的前置程度，0 为原有平滑曲线，1 为起步最快，默认 0.65。不会改变总距离、时长和无敌判定 |
+| `dodge_roll` | 逐帧闪避是否附加旋转与缩放。默认关闭，适合自带冲刺动作的图集；骑士开启。骨骼英雄自行控制姿势 |
 | `air_attack_fall_speed` | 空中普攻时的最大下落速度，越小滞空越久，默认 145 |
 | `hurtbox_size` | 受击框宽高，以脚底为底边中心，默认 36×85 |
 | `sprite_offset` | 逐帧模式下精灵相对脚底的偏移，默认 `(0, -47)` |
-| `input_buffer` | 普通指令的预输入缓存时间，默认 0.15 秒 |
+| `input_buffer` | 普通指令的预输入缓存时间，默认 0.15 秒。自由下落时提前按跳跃，窗口内落地即可接跳，不提供空中二段跳 |
 | `petal_effects` | 普攻的花瓣与闪光特效，`THRUST` 刀光还会在出招时附加一道直线剑轨 |
 
 **新增分类**：在 [categories/](categories/) 下新建 `HeroCategory` 资源，设置 `group`（分组）、`title`（名称）、`order`（排序）和 `visible`（是否显示），再把该资源拖入英雄的 `categories`。同一分类应引用同一个资源。只创建分类文件、不关联英雄，不会生成筛选按钮。
@@ -82,7 +85,7 @@ heroes/flame/
 | --- | --- |
 | `locomotion(dt, travel, altitude)` | 待机、行走、跑步、跳跃和落地；`travel` 是本次物理帧移动的距离 |
 | `combat(dt, key, t, elapsed, altitude, contact)` | 播放招式；`key` 是动作键，`t` 是 0～1 的进度，`elapsed` 是已过秒数 |
-| `echo()` | 生成当前姿势的残影 |
+| `echo()` | 生成当前姿势的残影。可直接使用 `echo_color`，战斗时由英雄 `accent` 提供，扬尘和命中碎光共用此配色 |
 
 **切换模式不会自动转换素材。** 逐帧模式需要对应图集和帧数；骨骼模式需要兼容的骨架脚本和部件素材。仅绑定一张完整人物图不会自动生成骨架。
 
@@ -108,6 +111,7 @@ heroes/flame/
 - `contact`、`active_end`、`cancel_from` 是**动作总时长的比例**，满足 `0 ≤ contact ≤ active_end ≤ cancel_from ≤ 1`。
 - 例如 `duration = 0.5`、`contact = 0.32`、`active_end = 0.76`、`cancel_from = 0.8`，表示 0.16 秒开始判定、0.38 秒结束判定、0.40 秒起允许取消后摇。
 - `ratio` 是伤害倍率，`reach` 是判定距离，`distance` 用于普攻前冲、闪避或飞盾距离，`push` 是普攻击退量。技能里的 `speed` 是弹道速度，不是英雄跑速。
+- 普攻的 `windup_pixels` 控制命中前的视觉回拉（0–16 像素，默认 5，设为 0 关闭）。逐帧和骨骼英雄共用，刀光和残影跟随 `contact`。不改变实际位移、命中框或取消窗口。
 - `trail` 是普攻刀光形状：`NONE`、`ARC`（弧形下劈）、`RISING`（上挑）、`FLAT`（横扫）、`THRUST`（直刺）。只对连段动作生效。
 - `invulnerable` 为真时，整个动作期间不受伤害。示例中闪避和两个大招都打开了它；普通技能默认关闭。
 - `screen_tint` 是动作期间的背景调色，默认白色表示不变，例如月雨使用暗紫色。
@@ -143,6 +147,7 @@ U、I、O 都能配置同键追击。每段都是 `skills` 字典中的一个 `S
 - [AttackBox](attack_box.gd)：`shape` 选择矩形或圆形。`center` 相对脚底中心，正 X 向前、负 Y 向上，转身时自动镜像；弹道和飞盾以自身中心为原点。矩形填 `size`，圆形填 `radius`。例如骑士第一段普攻 `center = (38, -44)`、`size = (76, 68)`。不配置则使用原本的 `reach` 或弹体判定。不同时间段需要不同判定时，添加多个 `MELEE` 事件，各自独立计伤。
 - [HitEffectData](hit_effect_data.gd)：`hitstop` 为顿帧秒数；`shake_strength` 和 `shake_duration` 控制震屏幅度和时长；`hit_flash` 为目标闪白秒数；`burst_size` 为额外命中闪光大小；`hit_sound` 留空用共用音效。`knockback` 和 `hit_stun` 为击退距离和硬直秒数，`-1` 分别继承招式击退和目标默认值，`0` 表示关闭。
 - `knockup` 为击飞初速度，`slam` 把空中目标砸落，两者不可同时设置。浮空期间命中可以续浮空，落地后有倒地与起身保护。受击框跟随浮空高度。霸体生效时不被挑飞，首领可配置全程免疫。
+- `zoom_percent` 控制命中时的镜头推进百分比。默认负值按击退绝对值判断：达到 30 时推进 2.5%，否则不推进。0 关闭，正数最大 6%，反击配置为 4.5%。镜头在 0.24 秒内复位，多目标命中不叠加。
 
 ### 空中技能
 

@@ -48,14 +48,14 @@ static func burst(parent: Node2D, pos: Vector2, size: Vector2, angle: float) -> 
 	tween.tween_property(spark, "modulate:a", 0.0, 0.13)
 	tween.tween_callback(spark.queue_free)
 
-static func echo(body: Sprite2D) -> void:
+static func echo(body: Sprite2D, tint: Color) -> void:
 	var ghost := Sprite2D.new()
 	ghost.texture = body.texture
 	ghost.hframes = body.hframes
 	ghost.vframes = body.vframes
 	ghost.frame = body.frame
 	ghost.flip_h = body.flip_h
-	ghost.modulate = Color("ff477660")
+	ghost.modulate = Color(tint, 0.42)
 	body.get_parent().get_parent().add_child(ghost)
 	ghost.global_transform = body.global_transform
 	ghost.get_parent().move_child(ghost, body.get_parent().get_index())

@@ -71,7 +71,8 @@ func _build() -> void:
 	add_child(arena)
 	hero = arena.hero
 	hero.position.x = stage.spawn_x
-	arena.get_node("Background").hide()
+	var background := arena.get_node("Background") as Sprite2D
+	background.hide()
 	world = Node2D.new()
 	world.z_index = -20
 	arena.add_child(world)
@@ -79,6 +80,8 @@ func _build() -> void:
 	for i in ceili(stage.length / SCREEN.x):
 		var tile := Sprite2D.new()
 		tile.texture = stage.backdrop
+		if tile.texture == background.texture:
+			tile.material = background.material
 		tile.flip_h = i % 2 == 1
 		tile.position = Vector2(SCREEN.x * (i + 0.5), SCREEN.y / 2)
 		tile.scale = Vector2.ONE * 1.0125

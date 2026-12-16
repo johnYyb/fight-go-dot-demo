@@ -23,6 +23,9 @@ const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", 
 @export var gravity := 1120.0
 @export var acceleration := 3600.0
 @export var braking := 5400.0
+@export_range(1.0, 5.0, 0.1) var turn_boost := 2.5
+@export_range(0.0, 1.0, 0.05) var dodge_burst := 0.65
+@export var dodge_roll := false
 ## 空中普攻时的最大下落速度，用于延长滞空。
 @export var air_attack_fall_speed := 145.0
 @export var hurtbox_size := Vector2(36, 85)
@@ -125,6 +128,8 @@ func valid() -> bool:
 		return _fail("生命、防御值、速度和加减速必须大于 0")
 	if hurtbox_size.x <= 0 or hurtbox_size.y <= 0:
 		return _fail("hurtbox_size 必须大于 0")
+	if not (turn_boost >= 1 and turn_boost <= 5 and dodge_burst >= 0 and dodge_burst <= 1):
+		return _fail("turn_boost 应为 1–5，dodge_burst 应为 0–1")
 	var slots := [skill_one, skill_two, ultimate]
 	var required: Array[StringName] = [&"idle", &"run", &"hurt", &"death", &"dodge"]
 	for key in slots:
@@ -156,6 +161,8 @@ func valid() -> bool:
 		var skill := skills.get(key) as Skill
 		if not skill:
 			return _fail("缺少动作配置：%s" % key)
+		if not (0 <= skill.windup_pixels and skill.windup_pixels <= 16):
+			return _fail("动作「%s」蓄势距离应为 0–16 像素" % key)
 		if (skill.attack_box and not skill.attack_box.valid()) or (skill.hit_effect and not skill.hit_effect.valid()):
 			return _fail("动作「%s」的攻击框或命中反馈无效" % key)
 		if (skill.hover and skill.dive) or ((skill.hover or skill.dive or skill.preserve_follow) and not skill.allow_air):

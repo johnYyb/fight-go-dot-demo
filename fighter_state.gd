@@ -107,6 +107,11 @@ func execute(key: StringName, direction: int) -> void:
 	if key == &"guard" and (actor.guarding or actor.guard <= 0):
 		return
 	var following := follow_source != null and key == follow_slot
+	if key == &"jump" and state == State.MOVE and actor.height > 0 and actor.lift_speed < 0 and actor.data.input_buffer > 0:
+		buffered = key
+		buffer_direction = direction
+		buffer_time = actor.data.input_buffer
+		return
 	if (actor.height > 0 or actor.lift_speed > 0) and key not in [&"attack", &"dodge"]:
 		var part := actor.skills.get(follow_source.follow_up if following else key) as SkillData
 		if not part or not part.allow_air:
@@ -180,7 +185,7 @@ func process_commands(dt: float, direction: int) -> void:
 		if follow_source and buffered == follow_slot:
 			if follow_ready():
 				execute(buffered, buffer_direction)
-		elif can_cancel():
+		elif can_cancel() and not (buffered == &"jump" and actor.height > 0):
 			var command := buffered
 			buffered = &""
 			execute(command, buffer_direction)
