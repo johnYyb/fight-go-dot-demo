@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://enemy_attack.gd" id="1_8xq0m"]
+[ext_resource type="Script" path="res://enemy_data.gd" id="2_fqpol"]
+
+[sub_resource type="Resource" id="Resource_ln5r5"]
+script = ExtResource("1_8xq0m")
+title = "重劈"
+windup = 0.85
+recover = 0.9
+damage = 110
+reach = 66.0
+push = 26
+
+[resource]
+script = ExtResource("2_fqpol")
+id = "brute"
+title = "重甲斧手"
+max_hp = 800
+speed = 48.0
+body_scale = 1.25
+color = Color(0.48235294, 0.2627451, 0.2627451, 1)
+accent = Color(0.78431374, 0.7529412, 0.6901961, 1)
+armor = true
+cooldown = 1.8
+attacks = Array[ExtResource("1_8xq0m")]([SubResource("Resource_ln5r5")])

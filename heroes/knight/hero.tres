@@ -1,0 +1,240 @@
+[gd_resource type="Resource" load_steps=52 format=3]
+
+[ext_resource type="Script" path="res://animation_data.gd" id="animation"]
+
+[ext_resource type="Script" path="res://skill_event.gd" id="event"]
+
+[ext_resource type="Script" path="res://category_data.gd" id="1_ly6e3"]
+[ext_resource type="Resource" path="res://categories/melee.tres" id="2_186rn"]
+[ext_resource type="Resource" path="res://categories/heavy.tres" id="3_0droe"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_disc_4.png" id="4_fqecg"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_portrait.png" id="5_xniea"]
+[ext_resource type="Script" path="res://hero_data.gd" id="6_40iyc"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_idle_6.png" id="7_g3xfs"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_run_8.png" id="8_u2wxl"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_attack1_4.png" id="9_5n2d5"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_attack2_4.png" id="10_mkqh1"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_attack3_4.png" id="11_q2xxj"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_dodge_4.png" id="12_ycig7"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_thrust_6.png" id="13_qnwb4"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_shield_6.png" id="14_f6dns"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_spin_8.png" id="15_00b8i"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_hurt_4.png" id="16_1leb0"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_death_4.png" id="17_7ov01"]
+[ext_resource type="Script" path="res://skill_data.gd" id="18_yu8tg"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_dodge.png" id="19_4j3h2"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_thrust.png" id="20_565qd"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_shield.png" id="21_nb080"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_spin.png" id="22_eh1t2"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_attack.png" id="23_55pjc"]
+
+[sub_resource type="Resource" id="IdleClip"]
+script = ExtResource("animation")
+texture = ExtResource("7_g3xfs")
+columns = 6
+loop = true
+
+[sub_resource type="Resource" id="RunClip"]
+script = ExtResource("animation")
+texture = ExtResource("8_u2wxl")
+columns = 8
+loop = true
+
+[sub_resource type="Resource" id="AttackClip"]
+script = ExtResource("animation")
+texture = ExtResource("9_5n2d5")
+columns = 4
+
+[sub_resource type="Resource" id="Attack2Clip"]
+script = ExtResource("animation")
+texture = ExtResource("10_mkqh1")
+columns = 4
+
+[sub_resource type="Resource" id="Attack3Clip"]
+script = ExtResource("animation")
+texture = ExtResource("11_q2xxj")
+columns = 4
+
+[sub_resource type="Resource" id="DodgeClip"]
+script = ExtResource("animation")
+texture = ExtResource("12_ycig7")
+columns = 4
+
+[sub_resource type="Resource" id="ThrustClip"]
+script = ExtResource("animation")
+texture = ExtResource("13_qnwb4")
+columns = 6
+
+[sub_resource type="Resource" id="ShieldClip"]
+script = ExtResource("animation")
+texture = ExtResource("14_f6dns")
+columns = 6
+
+[sub_resource type="Resource" id="SpinClip"]
+script = ExtResource("animation")
+texture = ExtResource("15_00b8i")
+columns = 8
+loop = true
+frame_durations = Array[float]([0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07])
+
+[sub_resource type="Resource" id="HurtClip"]
+script = ExtResource("animation")
+texture = ExtResource("16_1leb0")
+columns = 4
+
+[sub_resource type="Resource" id="DeathClip"]
+script = ExtResource("animation")
+texture = ExtResource("17_7ov01")
+columns = 4
+
+[sub_resource type="Resource" id="Resource_rrtgd"]
+script = ExtResource("18_yu8tg")
+trail = 3
+
+[sub_resource type="Resource" id="Resource_3jqw7"]
+script = ExtResource("18_yu8tg")
+trail = 2
+duration = 0.36
+ratio = 1.2
+reach = 72.0
+
+[sub_resource type="Resource" id="Resource_xx5la"]
+script = ExtResource("18_yu8tg")
+duration = 0.46
+ratio = 1.6
+reach = 82.0
+distance = 34.0
+push = 38
+
+[sub_resource type="Resource" id="Resource_20wo7"]
+script = ExtResource("18_yu8tg")
+invulnerable = true
+title = "闪避"
+icon = ExtResource("19_4j3h2")
+duration = 0.28
+active_end = 1.0
+cancel_from = 1.0
+distance = 112.0
+
+[sub_resource type="Resource" id="Dash"]
+script = ExtResource("event")
+kind = 0
+start = 0.28
+end = 0.64
+travel = 154.0
+
+[sub_resource type="Resource" id="ThrustHit"]
+script = ExtResource("event")
+kind = 1
+
+[sub_resource type="Resource" id="Resource_sp7w7"]
+script = ExtResource("18_yu8tg")
+title = "突刺"
+timeline = Array[ExtResource("event")]([SubResource("Dash"), SubResource("ThrustHit")])
+icon = ExtResource("20_565qd")
+duration = 0.5
+cooldown = 3.0
+contact = 0.32
+active_end = 0.76
+cancel_from = 0.76
+ratio = 2.5
+reach = 102.0
+
+[sub_resource type="Resource" id="ReturnDisc"]
+script = ExtResource("event")
+kind = 4
+
+[sub_resource type="Resource" id="Resource_fo33q"]
+script = ExtResource("18_yu8tg")
+title = "飞盾"
+timeline = Array[ExtResource("event")]([SubResource("ReturnDisc")])
+icon = ExtResource("21_nb080")
+duration = 0.88
+cooldown = 3.0
+contact = 0.16666666666666666
+active_end = 0.8333333333333334
+cancel_from = 0.8333333333333334
+ratio = 1.5
+distance = 255.0
+
+[sub_resource type="Resource" id="Steer"]
+script = ExtResource("event")
+kind = 5
+start = 0.0
+
+[sub_resource type="Resource" id="SpinHits"]
+script = ExtResource("event")
+kind = 3
+start = 0.0
+count = 12
+
+[sub_resource type="Resource" id="Resource_bvf1a"]
+script = ExtResource("18_yu8tg")
+invulnerable = true
+title = "旋风"
+timeline = Array[ExtResource("event")]([SubResource("Steer"), SubResource("SpinHits")])
+icon = ExtResource("22_eh1t2")
+duration = 3.0
+active_end = 1.0
+cancel_from = 1.0
+ratio = 0.8
+reach = 78.0
+
+[sub_resource type="Resource" id="Resource_0w0di"]
+script = ExtResource("18_yu8tg")
+duration = 0.3
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Resource_u41v7"]
+script = ExtResource("18_yu8tg")
+duration = 1.4
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Resource_ktm8v"]
+script = ExtResource("18_yu8tg")
+title = "普攻"
+icon = ExtResource("23_55pjc")
+
+[resource]
+script = ExtResource("6_40iyc")
+id = "knight"
+title = "黄金骑士"
+portrait = ExtResource("5_xniea")
+categories = Array[ExtResource("1_ly6e3")]([ExtResource("2_186rn"), ExtResource("3_0droe")])
+animations = Dictionary[StringName, ExtResource("animation")]({
+&"attack1": SubResource("AttackClip"),
+&"attack2": SubResource("Attack2Clip"),
+&"attack3": SubResource("Attack3Clip"),
+&"death": SubResource("DeathClip"),
+&"dodge": SubResource("DodgeClip"),
+&"hurt": SubResource("HurtClip"),
+&"idle": SubResource("IdleClip"),
+&"run": SubResource("RunClip"),
+&"shield": SubResource("ShieldClip"),
+&"spin": SubResource("SpinClip"),
+&"thrust": SubResource("ThrustClip")
+})
+disc = ExtResource("4_fqecg")
+skill_one = &"thrust"
+skill_two = &"shield"
+ultimate = &"spin"
+skills = Dictionary[StringName, ExtResource("18_yu8tg")]({
+&"attack": SubResource("Resource_ktm8v"),
+&"attack1": SubResource("Resource_rrtgd"),
+&"attack2": SubResource("Resource_3jqw7"),
+&"attack3": SubResource("Resource_xx5la"),
+&"death": SubResource("Resource_u41v7"),
+&"dodge": SubResource("Resource_20wo7"),
+&"hurt": SubResource("Resource_0w0di"),
+&"shield": SubResource("Resource_fo33q"),
+&"spin": SubResource("Resource_bvf1a"),
+&"thrust": SubResource("Resource_sp7w7")
+})
+parry_window = 0.4
+immunity = 1.0
+auto_counter = true
+counter_window = 1.2
+reduction = 0.9
+guard_max = 150.0

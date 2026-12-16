@@ -1,0 +1,9 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://category_data.gd" id="1_l4odq"]
+
+[resource]
+script = ExtResource("1_l4odq")
+group = "战斗风格"
+title = "敏捷"
+order = 2

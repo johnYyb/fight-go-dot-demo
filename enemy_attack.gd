@@ -1,0 +1,18 @@
+class_name EnemyAttack
+extends Resource
+
+@export var title := ""
+## 抬手预警时间，玩家用来防反或闪避。
+@export_range(0.1, 3.0, 0.05) var windup := 0.55
+@export_range(0.1, 3.0, 0.05) var recover := 0.6
+@export var damage := 60
+## 判定距离，从敌人中心向前计算。
+@export var reach := 54.0
+@export var push := 14
+## 无法被防御或防反，只能闪避或跳跃躲开。
+@export var unblockable := false
+## 多个攻击之间的随机权重。
+@export_range(0.0, 10.0, 0.1) var weight := 1.0
+
+func valid() -> bool:
+	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0

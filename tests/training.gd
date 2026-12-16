@@ -1,0 +1,739 @@
+extends SceneTree
+
+const Arena = preload("res://training.gd")
+const Cutin = preload("res://skill_cutin.gd")
+const Roster = preload("res://roster.gd")
+const Event = preload("res://skill_event.gd")
+var arena: Arena
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func advance(frames: int) -> void:
+	for i in frames:
+		arena._physics_process(1.0 / 60)
+
+func run() -> void:
+	var heroes := Roster.load_all()
+	var knight := heroes.find_custom(func(hero): return hero.id == "knight")
+	var sword := heroes.find_custom(func(hero): return hero.id == "sword")
+	assert(knight >= 0 and sword >= 0)
+	arena = preload("res://training.tscn").instantiate()
+	arena.selected = knight
+	arena.extra_dummies = 0
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	var hero := arena.hero
+	arena.hud.buttons[&"spin"].button_down.emit()
+	assert(hero.action == &"")
+	arena.hud.buttons[&"shield"].button_down.emit()
+	advance(28)
+	assert(arena.total == 150 and hero.disc.visible)
+	advance(40)
+	assert(arena.total == 300 and not hero.disc.visible)
+	hero.request(&"shield", 0)
+	assert(hero.action == &"" and arena.hud.buttons[&"shield"].disabled)
+	hero.request(&"thrust", 0)
+	advance(40)
+	assert(arena.total == 550 and is_equal_approx(hero.position.x, 372))
+	hero.request(&"attack", 0)
+	advance(12)
+	hero.request(&"attack", 0)
+	advance(22)
+	hero.request(&"attack", 0)
+	advance(55)
+	assert(arena.total == 930 and hero.rage == 72)
+	var before_dodge := hero.position.x
+	assert(before_dodge > 372)
+	hero.request(&"dodge", -1)
+	hero.take_hit(100)
+	advance(20)
+	assert(hero.hp == 1000 and is_equal_approx(hero.position.x, before_dodge - 112))
+	hero.take_hit(100)
+	advance(25)
+	assert(hero.hp == 900)
+	hero.position.x = 455
+	hero.rage = 100
+	hero.request(&"spin", 0)
+	advance(230)
+	assert(hero.rage == 0 and arena.total == 1890 and hero.action == &"")
+	advance(120)
+	assert(not arena.hud.buttons[&"shield"].disabled)
+	hero.request(&"shield", -1)
+	advance(75)
+	assert(arena.total == 2190 and not hero.disc.visible)
+	arena.hud.counter.button_pressed = true
+	advance(150)
+	assert(hero.hp == 800)
+	advance(20)
+	hero.tick(0.1, -1, true)
+	assert(hero.position.x == 437 and hero.body.flip_h)
+	arena.hud.counter.button_pressed = false
+	switch_to(sword)
+	assert(hero.data.id == "sword" and hero.rig.visible and not hero.body.visible and arena.total == 0)
+	for direction in [1, -1]:
+		var start := hero.position.x
+		var phase: float = hero.rig.get("phase")
+		for i in 31:
+			hero.tick(1.0 / 60, direction, true)
+			if i == 15:
+				assert(is_equal_approx(absf(hero.rig.get("phase") - phase), 0.5) and absf(hero.position.x - start) == 45)
+		assert(is_zero_approx(sin((hero.rig.get("phase") - phase) * TAU)) and absf(hero.position.x - start) == 90)
+		advance(2)
+		assert(hero.motion == &"idle")
+	hero.position.x = 596
+	hero.tick(1.0 / 60, 1)
+	assert(hero.motion == &"idle")
+	hero.select_hero(hero.data)
+	var head := hero.rig.get_node("Hips/Spine/Head") as Bone2D
+	var wrist := hero.rig.get_node("Hips/Spine/SwordArm/Elbow/Wrist") as Bone2D
+	var idle_head := head.global_position
+	advance(20)
+	assert(head.global_position != idle_head)
+	hero.position.x = 218
+	hero.facing = 1
+	arena.hud.buttons[&"horizontal"].button_down.emit()
+	advance(16)
+	assert(arena.total == 0 and hero.waves.size() == 1)
+	await process_frame
+	advance(36)
+	assert(arena.total == 250 and hero.waves.is_empty())
+	hero.request(&"vertical", 1)
+	advance(55)
+	assert(arena.total == 550 and hero.rage == 24)
+	hero.request(&"barrage", 1)
+	assert(hero.action == &"")
+	hero.rage = 100
+	hero.request(&"barrage", 1)
+	assert(paused and hero.elapsed == 0 and hero.waves.is_empty())
+	var intro := hero.get_child(-1) as Cutin
+	intro._physics_process(0.5)
+	assert(paused and intro.title.modulate.a == 1)
+	assert(not intro.banner.clip_contents)
+	var image := intro.portrait.texture.get_image()
+	assert(image.get_pixel(300, 120).a > 0.95 and image.get_pixel(640, 100).a < 0.05)
+	var bounds := intro.portrait.get_global_transform_with_canvas() * intro.portrait.get_rect()
+	assert(bounds.end.y < arena.hud.left.position.y)
+	assert(intro.banner.get_rect().end.x < 320 and intro.banner.get_rect().position.y > 180)
+	intro._physics_process(0.16)
+	assert(not paused)
+	advance(25)
+	assert(hero.rig.position.y < -93 and hero.waves[0].velocity.y > 0)
+	assert(hero.seal.visible and arena.get_node("Background").modulate.g < 0.5)
+	advance(6)
+	assert(hero.waves.size() >= 2 and hero.waves[0].velocity.x > hero.waves[1].velocity.x)
+	advance(55)
+	assert(hero.launched == 8 and hero.motion == &"finish")
+	var before_finish := arena.total
+	assert(before_finish > 550 and before_finish < 1510)
+	advance(80)
+	assert(arena.total == before_finish + 450 and hero.rage == 0 and hero.rig.position.y == 0)
+	var after_finish := arena.total
+	assert(not hero.seal.visible and wrist.rotation == 0.0)
+	hero.position.x = 460
+	hero.request(&"attack", -1)
+	advance(12)
+	assert(wrist.global_position.x < hero.position.x and arena.dummy.rotation < 0)
+	hero.request(&"attack", 0)
+	advance(22)
+	hero.request(&"attack", 0)
+	advance(55)
+	assert(arena.total == after_finish + 390 and hero.rig.transform.x.x < 0)
+	assert(hero.rig.position == Vector2.ZERO and wrist.rotation == 0)
+	advance(60)
+	hero.position.x = arena.dummy.position.x + 65
+	hero.request(&"horizontal", 1)
+	advance(24)
+	assert(arena.total == after_finish + 390 and hero.waves.size() == 1)
+	switch_to(knight)
+	assert(hero.rig == null and hero.body.visible and not wrist.is_inside_tree())
+	assert(hero.data.id == "knight" and hero.waves.is_empty() and hero.body.hframes == 6 and arena.hud.buttons.has(&"shield"))
+	for index in [knight, sword]:
+		arena.select_hero(index)
+		hero.position.x = 100
+		hero.request(&"dodge", 1)
+		advance(16)
+		assert(arena.hud.buttons[&"dodge"].disabled)
+		hero.request(&"dodge", -1)
+		advance(1)
+		assert(hero.action == &"" and hero.position.x == 212)
+		assert(not arena.hud.buttons[&"dodge"].disabled)
+		hero.request(&"dodge", -1)
+		assert(hero.action == &"dodge")
+		advance(17)
+		assert(hero.position.x == 100)
+		hero.request(&"jump", 0)
+		advance(10)
+		for direction in [1, -1]:
+			var altitude := hero.height
+			var vertical_speed := hero.lift_speed
+			var start_x := hero.position.x
+			assert(altitude > 0 and vertical_speed * direction > 0)
+			hero.request(&"dodge", direction)
+			for i in 17:
+				advance(1)
+				assert(hero.height == altitude and hero.lift_speed == vertical_speed)
+			assert(hero.position.x == start_x + direction * 112)
+			advance(1)
+			assert((hero.height - altitude) * direction > 0)
+			advance(20)
+		assert(hero.height == 0)
+		for action in [&"skill_one", &"skill_two"]:
+			var key: StringName = arena.hud.keys[action]
+			hero.request(key, -1)
+			advance(179)
+			assert(arena.hud.buttons[key].disabled)
+			advance(2)
+			assert(not arena.hud.buttons[key].disabled)
+		check_walk_run()
+		check_pause_keeps_direction()
+		check_movement()
+		check_defense(index)
+		check_cancel(index)
+	check_custom_hero(knight)
+	check_timeline(knight)
+	check_volley(sword)
+	check_ultimate_timing(sword)
+	check_cutin(knight)
+	check_animation_modes(knight, sword)
+	check_frame_clips(knight)
+	check_input_map(knight)
+	check_hitstop_input(knight)
+	check_follow_up(sword)
+	check_multi_target(knight, sword)
+	check_respawn(knight)
+	print("Training checks passed")
+	quit()
+
+func check_pause_keeps_direction() -> void:
+	var hero := arena.hero
+	hero.position.x = 200
+	move_key(KEY_D, true)
+	advance(3)
+	paused = true
+	paused = false
+	advance(3)
+	assert(hero.speed_x == 90)
+	paused = true
+	move_key(KEY_D, false)
+	paused = false
+	advance(2)
+	assert(hero.speed_x == 0)
+
+func check_input_map(knight: int) -> void:
+	arena.select_hero(knight)
+	var hero := arena.hero
+	hero.position.x = 100
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_U
+	key.pressed = true
+	arena._unhandled_input(key)
+	assert(hero.action == hero.data.skill_one)
+	arena.select_hero(knight)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	pad.pressed = true
+	arena._unhandled_input(pad)
+	assert(hero.action == hero.data.skill_one)
+	arena.select_hero(knight)
+
+func check_hitstop_input(knight: int) -> void:
+	arena.select_hero(knight)
+	var hero := arena.hero
+	hero.position.x = arena.dummy.position.x - 55
+	hero.request(&"attack", 1)
+	advance(9)
+	assert(hero.hitstop and arena.dummy.hp == 2900)
+	hero.request(&"dodge", -1)
+	assert(hero.action == &"attack1" and hero.pending == &"dodge")
+	advance(3)
+	assert(hero.action == &"attack1")
+	advance(1)
+	assert(hero.action == &"dodge" and not hero.hitstop)
+	advance(20)
+	arena.select_hero(knight)
+
+func check_follow_up(sword: int) -> void:
+	arena.select_hero(sword)
+	var hero := arena.hero
+	var key := hero.data.skill_one
+	var first := hero.skills[key]
+	var second := hero.skills[first.follow_up]
+	var button := arena.hud.buttons[key]
+	hero.position.x = 150
+	hero.facing = -1
+	button.button_down.emit()
+	assert(hero.cooldowns[key] == first.cooldown)
+	advance(5)
+	hero.request(key, -1)
+	advance(9)
+	assert(hero.action == key and not button.disabled)
+	button.button_down.emit()
+	advance(6)
+	assert(hero.action == key)
+	advance(1)
+	assert(hero.action == first.follow_up and hero.machine.stage == 2)
+	advance(32)
+	assert(hero.action == &"" and not button.disabled and hero.waves.back().kind == &"vertical")
+	var x := hero.position.x
+	hero.tick(0.1, 1)
+	assert(hero.position.x > x)
+	var remaining := hero.cooldowns[key]
+	hero.request(key, 1)
+	assert(hero.action == second.follow_up and hero.cooldowns[key] == remaining)
+	advance(18)
+	assert(hero.position.x > x + 60 and hero.waves.back().kind == &"horizontal")
+	assert(button.disabled and hero.machine.follow_source == null)
+	hero.request(key, 1)
+	assert(hero.action == second.follow_up)
+
+	arena.select_hero(sword)
+	hero.request(key, -1)
+	hero.request(key, -1)
+	hero.tick(first.duration, 0)
+	assert(hero.action == &"" and hero.machine.stage == 1)
+	hero.tick(first.follow_close - first.duration + 0.01, 0)
+	hero.request(key, -1)
+	assert(hero.action == &"" and hero.cooldowns[key] > 0)
+	hero.tick(first.cooldown, 0)
+	hero.request(key, -1)
+	assert(hero.action == key)
+	hero.tick(first.follow_close, 0)
+	hero.request(key, -1)
+	assert(hero.action == first.follow_up)
+
+	for interrupt in [&"attack", &"dodge", &"guard", &"jump", hero.data.skill_two, &"hurt"]:
+		arena.select_hero(sword)
+		hero.request(key, -1)
+		hero.tick(first.duration, 0)
+		if interrupt == &"hurt":
+			hero.take_hit(10)
+		else:
+			hero.request(interrupt, -1)
+		assert(hero.machine.follow_source == null and hero.cooldowns[key] > 0)
+	arena.select_hero(sword)
+	hero.request(key, -1)
+	hero.tick(first.follow_open - 0.05, 0)
+	hero.request(key, -1)
+	hero.request(&"dodge", 1)
+	advance(24)
+	assert(hero.action == &"" and hero.machine.follow_source == null)
+	arena.select_hero(sword)
+	hero.position.x = arena.dummy.position.x - 70
+	hero.request(key, 1)
+	for i in 30:
+		advance(1)
+		if hero.hitstop:
+			break
+	assert(hero.hitstop)
+	var age := hero.machine.follow_age
+	hero.request(key, 1)
+	advance(2)
+	assert(hero.machine.follow_age == age and hero.action == key)
+	advance(8)
+	assert(hero.action == first.follow_up)
+	arena.select_hero(sword)
+
+func check_multi_target(knight: int, sword: int) -> void:
+	arena.select_hero(knight)
+	var hero := arena.hero
+	var second := arena.spawn_dummy(arena.dummy.position.x + 34)
+	hero.position.x = arena.dummy.position.x - 46
+	hero.request(&"attack", 1)
+	advance(20)
+	assert(arena.dummy.hp == 2900 and second.hp == 2900 and arena.total == 200)
+	assert(is_equal_approx(hero.position.x, arena.dummy.home_x - 33))
+	arena.select_hero(sword)
+	hero.position.x = 250
+	hero.request(&"horizontal", 1)
+	advance(60)
+	assert(arena.dummy.hp == 2750 and second.hp == 3000)
+	arena.remove_dummy(second)
+	arena.select_hero(knight)
+
+func check_respawn(knight: int) -> void:
+	arena.select_hero(knight)
+	var hero := arena.hero
+	hero.position.x = 400
+	hero.take_hit(5000)
+	assert(hero.action == &"death" and hero.hp == 0)
+	advance(90)
+	assert(hero.hp == hero.data.max_hp and hero.position.x == arena.spawn_x and hero.action == &"")
+
+func switch_to(index: int) -> void:
+	for i in Roster.heroes.size():
+		arena.hud.selector.pressed.emit()
+		if arena.selected == index:
+			return
+	assert(false, "无法切换到指定英雄")
+
+func check_animation_modes(knight: int, sword: int) -> void:
+	var custom := Roster.heroes[sword].duplicate(true) as Roster.Hero
+	var source := Roster.heroes[knight]
+	custom.animation_mode = Roster.Hero.AnimationMode.FRAMES
+	custom.animations = source.animations
+	custom.skills[&"horizontal"].animation = &"thrust"
+	custom.skills[&"vertical"].animation = &"shield"
+	custom.skills[&"barrage"].animation = &"spin"
+	for event in custom.skills[&"barrage"].timeline:
+		if event.kind == Event.Kind.CLIP:
+			event.clip = &"attack3"
+	custom.skills[&"barrage"].cutin = null
+	assert(custom.valid())
+	var hero := arena.hero
+	hero.select_hero(custom)
+	assert(not hero.rig and hero.body.texture == source.animations[&"idle"].texture)
+	hero.rage = 100
+	hero.request(&"barrage", 1)
+	advance(25)
+	assert(hero.body.position.y < -140 and hero.body.texture == source.animations[&"spin"].texture)
+	assert(hero.waves[0].velocity.y > 0)
+	advance(64)
+	assert(hero.body.texture == source.animations[&"attack3"].texture)
+	custom.animation_mode = Roster.Hero.AnimationMode.SKELETON
+	hero.select_hero(custom)
+	assert(hero.rig.get_script() == custom.rig_script and not hero.body.visible)
+	arena.select_hero(knight)
+
+func check_frame_clips(knight: int) -> void:
+	var custom := Roster.heroes[knight].duplicate(true) as Roster.Hero
+	var clip := custom.animations[&"attack1"]
+	clip.columns = 2
+	clip.rows = 2
+	clip.frame_count = 3
+	clip.offset = Vector2(8, -4)
+	clip.scale = 0.75
+	clip.flip_h = true
+	clip.frame_durations.assign([0.04, 0.12])
+	assert(not clip.valid())
+	clip.frame_durations.append(0.04)
+	clip.loop = true
+	assert(clip.frame_at(0.21, 0.1) == 0)
+	clip.loop = false
+	custom.sheets[&"idle"] = custom.animations[&"idle"].texture
+	custom.frames[&"idle"] = custom.animations[&"idle"].columns
+	custom.animations.erase(&"idle")
+	assert(custom.valid())
+	var hero := arena.hero
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x + 60
+	hero.request(&"attack", -1)
+	assert(not hero.body.flip_h and hero.body.position == custom.sprite_offset + Vector2(-8, -4))
+	assert(hero.body.scale == Vector2.ONE * 0.75 and hero.body.vframes == 2)
+	var damage := arena.total
+	hero.tick(0.06, 0)
+	assert(hero.body.frame == 1 and arena.total == damage)
+	hero.tick(0.08, 0)
+	assert(hero.body.frame == 1 and arena.total == damage + custom.power)
+	hero.tick(0.1, 0)
+	assert(hero.body.frame == 2 and hero.can_cancel())
+	hero.tick(0.12, 0)
+	hero.tick(0.01, 0)
+	assert(hero.body.vframes == 1 and hero.body.flip_h and hero.body.scale == Vector2.ONE)
+	assert(hero.body.position == custom.sprite_offset)
+	arena.select_hero(knight)
+
+func check_custom_hero(knight: int) -> void:
+	var custom := Roster.heroes[knight].duplicate(true) as Roster.Hero
+	custom.id = "test_fighter"
+	custom.title = "测试英雄"
+	custom.max_hp = 1250
+	custom.power = 140
+	custom.combo.assign([&"attack2", &"attack1"])
+	assert(custom.valid())
+	Roster.heroes.append(custom)
+	arena.select_hero(Roster.heroes.size() - 1)
+	var hero := arena.hero
+	assert(hero.hp == 1250 and arena.hud.portrait.texture == custom.portrait)
+	hero.position.x = arena.dummy.position.x - 60
+	hero.request(&"attack", 1)
+	advance(10)
+	assert(hero.action == &"attack2" and arena.total == 168)
+	hero.request(&"attack", 1)
+	advance(14)
+	assert(hero.action == &"attack1")
+	arena.select_hero(knight)
+	Roster.heroes.pop_back()
+	assert(hero.hp == 1000 and hero.data.combo.size() == 3)
+
+func check_timeline(knight: int) -> void:
+	var custom := Roster.heroes[knight].duplicate(true) as Roster.Hero
+	var skill := custom.skills[&"thrust"].duplicate(true) as Roster.Hero.Skill
+	custom.skill_one = &"rush_wave"
+	custom.skills[custom.skill_one] = skill
+	skill.animation = &"thrust"
+	skill.speed = 500
+	var shot := Event.new()
+	shot.kind = Event.Kind.PROJECTILE
+	shot.damage_scale = 0.5
+	shot.start = 0.9
+	skill.timeline.append(shot)
+	assert(not custom.valid())
+	shot.start = 0.7
+	assert(custom.valid())
+	var hero := arena.hero
+	arena.dummy.home_x = 300
+	arena.dummy.reset()
+	hero.select_hero(custom)
+	hero.position.x = 100
+	hero.request(custom.skill_one, 1)
+	hero.tick(0.3, 0)
+	assert(hero.motion == &"thrust" and hero.position.x > 240)
+	assert(arena.total == 250 and hero.waves.is_empty())
+	hero.request(&"dodge", -1)
+	advance(24)
+	assert(hero.waves.is_empty() and arena.total == 250)
+
+	hero.select_hero(custom)
+	hero.position.x = 100
+	hero.request(custom.skill_one, 1)
+	hero.tick(0.36, 0)
+	hero.tick(0.01, 0)
+	assert(hero.waves.size() == 1 and hero.waves[0].damage == 125)
+	assert(arena.total == 500 and is_equal_approx(hero.position.x, 254))
+	arena.dummy.home_x = 406
+	arena.select_hero(knight)
+
+func check_volley(sword: int) -> void:
+	var custom := Roster.heroes[sword].duplicate(true) as Roster.Hero
+	var skill := custom.skills[custom.ultimate]
+	skill.animation = custom.ultimate
+	custom.skills.erase(custom.ultimate)
+	custom.ultimate = &"storm"
+	custom.skills[custom.ultimate] = skill
+	skill.cutin = null
+	var volley := Event.new()
+	volley.kind = Event.Kind.VOLLEY
+	volley.start = 0.1
+	volley.interval = 0.04
+	skill.timeline.assign([volley])
+	assert(not skill.valid_timeline(false))
+	volley.landings.assign([50, 100, 150])
+	assert(custom.valid())
+	var hero := arena.hero
+	hero.select_hero(custom)
+	hero.rage = 100
+	hero.request(custom.ultimate, -1)
+	hero.tick(skill.duration * volley.start - 0.01, 0)
+	assert(hero.waves.is_empty() and not hero.seal.visible)
+	hero.tick(0.1, 0)
+	assert(hero.waves.size() == 3 and hero.waves[0].velocity.x < 0)
+	hero.tick(0.01, 0)
+	assert(hero.launched == 3 and hero.rig.position == Vector2.ZERO)
+	arena.select_hero(sword)
+
+func check_ultimate_timing(sword: int) -> void:
+	var custom := Roster.heroes[sword].duplicate(true) as Roster.Hero
+	custom.skills[custom.ultimate].cutin = null
+	var hero := arena.hero
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x - 180
+	hero.rage = 100
+	hero.request(custom.ultimate, 1)
+	var start := hero.position.x
+	for i in 165:
+		hero.tick(0.01, 0)
+		if i == 33:
+			assert(hero.launched == 0)
+		if i == 35:
+			assert(hero.launched == 1)
+		if i == 107:
+			assert(hero.motion == &"barrage" and hero.launched == 8)
+		if i == 109:
+			assert(hero.motion == &"finish")
+		if i == 142:
+			assert(hero.position.x == start)
+	assert(not hero.can_cancel() and hero.position.x > start)
+	var damage := arena.total
+	hero.tick(0.02, 0)
+	assert(hero.can_cancel() and arena.total == damage + 450)
+	hero.tick(0.01, 0)
+	assert(arena.total == damage + 450)
+	arena.select_hero(sword)
+
+func check_cutin(knight: int) -> void:
+	var custom := Roster.heroes[knight].duplicate(true) as Roster.Hero
+	var config := Cutin.Data.new()
+	config.portrait = custom.portrait
+	config.position = Vector2(160, 80)
+	config.animation = Cutin.Data.Style.FADE
+	config.duration = 0.4
+	config.pause_combat = false
+	var skill := custom.skills[custom.skill_one]
+	skill.cutin = config
+	assert(custom.valid())
+	var hero := arena.hero
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x - 200
+	hero.request(custom.skill_one, 1)
+	var overlay := hero.intro
+	overlay._physics_process(0.2)
+	advance(2)
+	assert(not paused and hero.elapsed > 0 and overlay.title.text == skill.title)
+	assert(overlay.portrait.texture == custom.portrait and overlay.banner.position == config.position)
+	assert(overlay.portrait.position == config.portrait_center)
+	hero.request(&"dodge", 1)
+	assert(not overlay.is_inside_tree())
+	config.pause_combat = true
+	hero.select_hero(custom)
+	hero.request(&"attack", 1)
+	advance(10)
+	hero.request(custom.skill_one, 1)
+	advance(6)
+	assert(paused and hero.elapsed == 0 and hero.cooldowns[custom.skill_one] == skill.cooldown)
+	hero.select_hero(custom)
+	assert(not paused)
+	config.enabled = false
+	hero.request(custom.skill_one, 1)
+	assert(not paused and not is_instance_valid(hero.intro))
+	arena.select_hero(knight)
+
+func check_defense(index: int) -> void:
+	arena.select_hero(index)
+	var hero := arena.hero
+	hero.position.x = 160
+	var auto_counter := hero.data.auto_counter
+	hero.settings = {"window": 0.3, "immunity": 0.8, "auto": auto_counter}
+	arena.hud.guard_button.button_down.emit()
+	advance(17)
+	hero.take_hit(100)
+	assert(hero.hp == hero.data.max_hp and hero.rage == 15 and hero.immune == 0.8)
+	assert(hero.countering == auto_counter)
+	if not auto_counter:
+		hero.request(&"attack", 1)
+		assert(hero.pending == &"attack")
+	advance(6)
+	assert(hero.countering and hero.action == hero.data.combo.back())
+	hero.take_hit(100)
+	assert(hero.rage == 15 and hero.countering)
+	advance(46)
+	hero.take_hit(100)
+	assert(hero.hp == hero.data.max_hp)
+	advance(1)
+	hero.take_hit(100)
+	assert(hero.hp == hero.data.max_hp - 100 and hero.action == &"hurt")
+	arena.select_hero(index)
+	hero.settings.window = 0.3
+	hero.request(&"guard", 0)
+	advance(18)
+	hero.take_hit(100)
+	assert(hero.hp == hero.data.max_hp - roundi(100 * (1 - hero.data.reduction)))
+	assert(hero.guard < hero.data.guard_max and hero.immune == 0)
+	arena.hud.guard_button.button_up.emit()
+	hero.request(&"guard", 0)
+	assert(hero.guarding and hero.parry_left == 0)
+	hero.take_hit(1000)
+	assert(hero.guard == 0 and not hero.guarding and hero.action == &"hurt")
+
+func check_cancel(index: int) -> void:
+	arena.select_hero(index)
+	var hero := arena.hero
+	hero.position.x = 100
+	hero.request(&"attack", 1)
+	advance(10)
+	hero.request(hero.data.skill_one, 1)
+	assert(hero.action == &"attack1")
+	advance(6)
+	assert(hero.action == hero.data.skill_one)
+	for frame in 60:
+		if hero.can_cancel():
+			break
+		advance(1)
+	assert(hero.can_cancel() and hero.action != &"")
+	hero.request(&"jump", 0)
+	advance(1)
+	assert(hero.height > 0 and hero.action == &"")
+
+func move_key(code: Key, pressed: bool, echo := false) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	event.echo = echo
+	arena._move_event(event)
+
+func check_walk_run() -> void:
+	var hero := arena.hero
+	hero.position.x = 200
+	move_key(KEY_RIGHT, true)
+	advance(3)
+	move_key(KEY_RIGHT, true, true)
+	advance(3)
+	assert(hero.speed_x == 90)
+	move_key(KEY_RIGHT, false)
+	advance(2)
+	move_key(KEY_RIGHT, true)
+	advance(20)
+	assert(hero.speed_x == 180)
+	move_key(KEY_RIGHT, false)
+	advance(2)
+	assert(hero.speed_x == 0)
+	move_key(KEY_A, true)
+	advance(3)
+	assert(hero.speed_x == -90)
+	move_key(KEY_A, false)
+	advance(16)
+	move_key(KEY_A, true)
+	advance(3)
+	assert(hero.speed_x == -90)
+	move_key(KEY_A, false)
+	arena.hud.right.button_down.emit()
+	advance(4)
+	assert(hero.speed_x == 90)
+	arena.hud.right.button_up.emit()
+	arena.hud.right.button_down.emit()
+	advance(3)
+	assert(hero.speed_x == 180)
+	arena.hud.right.button_up.emit()
+	advance(2)
+
+func check_movement() -> void:
+	var hero := arena.hero
+	var dt := 1.0 / 60
+	hero.position.x = 100
+	for i in 3:
+		hero.tick(dt, 1, true)
+	assert(hero.speed_x == 180)
+	advance(2)
+	assert(hero.speed_x == 0)
+	hero.request(&"jump", 0)
+	advance(34)
+	assert(hero.height > 40 and hero.lift_speed < -145)
+	var altitude := hero.height
+	hero.request(&"attack", 1)
+	advance(6)
+	assert(hero.height < altitude and altitude - hero.height < 15)
+	hero.request(&"attack", 0)
+	advance(20)
+	assert(hero.combo == 1)
+	hero.request(&"dodge", -1)
+	assert(hero.action == &"dodge" and not hero.queued)
+	hero.take_hit(100)
+	assert(hero.hp == 1000)
+	advance(65)
+	assert(hero.height == 0 and hero.action == &"")
+	hero.position.x = 100
+	hero.request(&"attack", 1)
+	for step in [13, 13, 34]:
+		var start := hero.position.x
+		var current := hero.action
+		if hero.combo < 2:
+			hero.request(&"attack", 0)
+		for i in 32:
+			advance(1)
+			if hero.action != current:
+				break
+		assert(is_equal_approx(hero.position.x - start, step))
+	hero.position.x = arena.dummy.position.x - 55
+	var hp := arena.dummy.hp
+	var x := arena.dummy.position.x
+	hero.request(&"attack", 1)
+	advance(9)
+	var contact := hero.elapsed
+	assert(arena.dummy.hp == hp - 100 and arena.camera.offset != Vector2.ZERO)
+	advance(3)
+	assert(hero.elapsed == contact and arena.camera.offset == Vector2.ZERO)
+	advance(1)
+	assert(hero.elapsed > contact and arena.dummy.position.x > x)
+	hero.request(&"dodge", -1)
+	assert(hero.action == &"dodge")
+	advance(70)

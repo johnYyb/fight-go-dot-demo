@@ -1,0 +1,347 @@
+[gd_resource type="Resource" load_steps=66 format=3]
+
+[ext_resource type="Script" path="res://hero_data.gd" id="hero"]
+[ext_resource type="Script" path="res://animation_data.gd" id="clip"]
+[ext_resource type="Script" path="res://skill_data.gd" id="skill"]
+[ext_resource type="Script" path="res://skill_event.gd" id="event"]
+[ext_resource type="Script" path="res://cutin_data.gd" id="cutin"]
+[ext_resource type="Script" path="res://category_data.gd" id="category"]
+[ext_resource type="Resource" path="res://categories/agile.tres" id="agile"]
+[ext_resource type="Resource" path="res://categories/melee.tres" id="melee"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/portrait.png" id="portrait"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/cutin.png" id="banner"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/icon_attack.png" id="attack_icon"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/icon_dodge.png" id="dodge_icon"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/icon_dash.png" id="dash_icon"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/icon_spin.png" id="spin_icon"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/icon_cross.png" id="cross_icon"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/idle.png" id="idle"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/run.png" id="run"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/attack1.png" id="attack1"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/attack2.png" id="attack2"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/attack3.png" id="attack3"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/attack4.png" id="attack4"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/dodge.png" id="dodge"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/hurt.png" id="hurt"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/death.png" id="death"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/dash1.png" id="dash1"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/dash2.png" id="dash2"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/dash3.png" id="dash3"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/spin.png" id="spin"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/cross.png" id="cross"]
+
+[sub_resource type="Resource" id="Idle"]
+script = ExtResource("clip")
+texture = ExtResource("idle")
+columns = 8
+loop = true
+
+[sub_resource type="Resource" id="Run"]
+script = ExtResource("clip")
+texture = ExtResource("run")
+columns = 8
+loop = true
+frame_durations = Array[float]([0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065])
+
+[sub_resource type="Resource" id="Attack1"]
+script = ExtResource("clip")
+texture = ExtResource("attack1")
+columns = 6
+frame_durations = Array[float]([0.04, 0.05, 0.03, 0.04, 0.04, 0.04])
+
+[sub_resource type="Resource" id="Attack2"]
+script = ExtResource("clip")
+texture = ExtResource("attack2")
+columns = 6
+
+[sub_resource type="Resource" id="Attack3"]
+script = ExtResource("clip")
+texture = ExtResource("attack3")
+columns = 7
+
+[sub_resource type="Resource" id="Attack4"]
+script = ExtResource("clip")
+texture = ExtResource("attack4")
+columns = 8
+
+[sub_resource type="Resource" id="Dodge"]
+script = ExtResource("clip")
+texture = ExtResource("dodge")
+columns = 6
+
+[sub_resource type="Resource" id="Hurt"]
+script = ExtResource("clip")
+texture = ExtResource("hurt")
+columns = 4
+
+[sub_resource type="Resource" id="Death"]
+script = ExtResource("clip")
+texture = ExtResource("death")
+columns = 8
+
+[sub_resource type="Resource" id="Dash1"]
+script = ExtResource("clip")
+texture = ExtResource("dash1")
+columns = 7
+
+[sub_resource type="Resource" id="Dash2"]
+script = ExtResource("clip")
+texture = ExtResource("dash2")
+columns = 7
+
+[sub_resource type="Resource" id="Dash3"]
+script = ExtResource("clip")
+texture = ExtResource("dash3")
+columns = 8
+
+[sub_resource type="Resource" id="Spin"]
+script = ExtResource("clip")
+texture = ExtResource("spin")
+columns = 5
+rows = 2
+loop = true
+frame_durations = Array[float]([0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04])
+
+[sub_resource type="Resource" id="Cross"]
+script = ExtResource("clip")
+texture = ExtResource("cross")
+columns = 4
+rows = 4
+
+[sub_resource type="Resource" id="Basic"]
+script = ExtResource("skill")
+title = "普攻"
+icon = ExtResource("attack_icon")
+
+[sub_resource type="Resource" id="Cut1"]
+script = ExtResource("skill")
+duration = 0.24
+contact = 0.375
+ratio = 0.8
+reach = 68.0
+distance = 12.0
+push = 6
+
+[sub_resource type="Resource" id="Cut2"]
+script = ExtResource("skill")
+duration = 0.26
+trail = 2
+ratio = 0.9
+reach = 72.0
+distance = 14.0
+push = 7
+
+[sub_resource type="Resource" id="Cut3"]
+script = ExtResource("skill")
+duration = 0.3
+trail = 4
+ratio = 1.05
+reach = 81.0
+distance = 19.0
+push = 9
+
+[sub_resource type="Resource" id="Cut4"]
+script = ExtResource("skill")
+duration = 0.42
+trail = 3
+ratio = 1.55
+reach = 85.0
+distance = 23.0
+push = 32
+
+[sub_resource type="Resource" id="Evade"]
+script = ExtResource("skill")
+title = "闪避"
+icon = ExtResource("dodge_icon")
+duration = 0.25
+invulnerable = true
+active_end = 1.0
+cancel_from = 1.0
+distance = 118.0
+
+[sub_resource type="Resource" id="Stagger"]
+script = ExtResource("skill")
+duration = 0.28
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Fall"]
+script = ExtResource("skill")
+duration = 1.1
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Step"]
+script = ExtResource("event")
+kind = 0
+start = 0.08
+end = 0.38
+travel = 112.0
+stop_gap = 34.0
+
+[sub_resource type="Resource" id="Slice"]
+script = ExtResource("event")
+kind = 1
+push = 12
+
+[sub_resource type="Resource" id="LastStep"]
+script = ExtResource("event")
+kind = 0
+start = 0.08
+end = 0.4
+travel = 138.0
+stop_gap = 32.0
+
+[sub_resource type="Resource" id="Pierce"]
+script = ExtResource("event")
+kind = 1
+push = 38
+
+[sub_resource type="Resource" id="Rush1"]
+script = ExtResource("skill")
+title = "逐影"
+icon = ExtResource("dash_icon")
+timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("Slice")])
+duration = 0.38
+cooldown = 3.0
+contact = 0.38
+active_end = 0.6
+ratio = 1.4
+reach = 84.0
+follow_up = &"dash2"
+follow_open = 0.26
+follow_close = 1.0
+
+[sub_resource type="Resource" id="Rush2"]
+script = ExtResource("skill")
+title = "挑月"
+timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("Slice")])
+duration = 0.4
+contact = 0.38
+active_end = 0.6
+ratio = 1.6
+reach = 84.0
+follow_up = &"dash3"
+follow_open = 0.28
+follow_close = 1.0
+
+[sub_resource type="Resource" id="Rush3"]
+script = ExtResource("skill")
+title = "断影"
+timeline = Array[ExtResource("event")]([SubResource("LastStep"), SubResource("Pierce")])
+duration = 0.5
+ratio = 2.2
+reach = 90.0
+
+[sub_resource type="Resource" id="WhirlHits"]
+script = ExtResource("event")
+kind = 3
+start = 0.0
+count = 6
+
+[sub_resource type="Resource" id="Whirl"]
+script = ExtResource("skill")
+title = "刃旋"
+icon = ExtResource("spin_icon")
+timeline = Array[ExtResource("event")]([SubResource("WhirlHits")])
+duration = 1.2
+cooldown = 3.0
+contact = 0.075
+active_end = 0.9
+cancel_from = 0.9
+ratio = 0.65
+reach = 86.0
+
+[sub_resource type="Resource" id="Intro"]
+script = ExtResource("cutin")
+portrait = ExtResource("banner")
+portrait_scale = 0.28
+title = "幻影十字斩"
+title_color = Color(0.73, 1, 0.97, 1)
+title_offset = Vector2(139, 39)
+duration = 0.6
+
+[sub_resource type="Resource" id="Blink"]
+script = ExtResource("event")
+kind = 0
+start = 0.1
+end = 0.31
+travel = 158.0
+stop_gap = 42.0
+
+[sub_resource type="Resource" id="FirstDiagonal"]
+script = ExtResource("event")
+kind = 1
+start = 0.3125
+end = 0.46
+damage_scale = 0.4
+
+[sub_resource type="Resource" id="SecondDiagonal"]
+script = ExtResource("event")
+kind = 1
+start = 0.5
+end = 0.73
+damage_scale = 0.6
+push = 45
+
+[sub_resource type="Resource" id="Phantom"]
+script = ExtResource("skill")
+title = "十字斩"
+icon = ExtResource("cross_icon")
+cutin = SubResource("Intro")
+timeline = Array[ExtResource("event")]([SubResource("Blink"), SubResource("FirstDiagonal"), SubResource("SecondDiagonal")])
+duration = 1.28
+contact = 0.3125
+active_end = 0.73
+cancel_from = 0.83
+invulnerable = true
+screen_tint = Color(0.2, 0.34, 0.5, 1)
+reach = 108.0
+ratio = 10.0
+
+[resource]
+script = ExtResource("hero")
+id = "shade"
+title = "霜影"
+portrait = ExtResource("portrait")
+accent = Color(0.22, 0.93, 0.86, 1)
+categories = Array[ExtResource("category")]([ExtResource("agile"), ExtResource("melee")])
+max_hp = 880
+speed = 212.0
+acceleration = 4200.0
+sprite_offset = Vector2(0, -46)
+animations = Dictionary[StringName, ExtResource("clip")]({
+&"idle": SubResource("Idle"),
+&"run": SubResource("Run"),
+&"attack1": SubResource("Attack1"),
+&"attack2": SubResource("Attack2"),
+&"attack3": SubResource("Attack3"),
+&"attack4": SubResource("Attack4"),
+&"hurt": SubResource("Hurt"),
+&"death": SubResource("Death"),
+&"dodge": SubResource("Dodge"),
+&"dash1": SubResource("Dash1"),
+&"dash2": SubResource("Dash2"),
+&"dash3": SubResource("Dash3"),
+&"spin": SubResource("Spin"),
+&"cross": SubResource("Cross")
+})
+combo = Array[StringName]([&"attack1", &"attack2", &"attack3", &"attack4"])
+skill_one = &"dash1"
+skill_two = &"spin"
+ultimate = &"cross"
+skills = Dictionary[StringName, ExtResource("skill")]({
+&"attack": SubResource("Basic"),
+&"attack1": SubResource("Cut1"),
+&"attack2": SubResource("Cut2"),
+&"attack3": SubResource("Cut3"),
+&"attack4": SubResource("Cut4"),
+&"dodge": SubResource("Evade"),
+&"hurt": SubResource("Stagger"),
+&"death": SubResource("Fall"),
+&"dash1": SubResource("Rush1"),
+&"dash2": SubResource("Rush2"),
+&"dash3": SubResource("Rush3"),
+&"spin": SubResource("Whirl"),
+&"cross": SubResource("Phantom")
+})

@@ -1,0 +1,234 @@
+[gd_resource type="Resource" load_steps=40 format=3]
+
+[ext_resource type="Script" path="res://heroes/sword/rig.gd" id="rig"]
+
+[ext_resource type="Script" path="res://cutin_data.gd" id="cutin"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_cutin.png" id="portrait"]
+
+[ext_resource type="Script" path="res://skill_event.gd" id="event"]
+
+[ext_resource type="Script" path="res://category_data.gd" id="1_rkljd"]
+[ext_resource type="Resource" path="res://categories/melee.tres" id="2_aiwmw"]
+[ext_resource type="Resource" path="res://categories/agile.tres" id="3_auaam"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_portrait.png" id="4_qq25j"]
+[ext_resource type="Script" path="res://hero_data.gd" id="5_4d0sl"]
+[ext_resource type="Script" path="res://skill_data.gd" id="6_07v1b"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_dodge.png" id="7_st37c"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_horizontal.png" id="8_7mtqo"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_vertical.png" id="9_n11kd"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_barrage.png" id="10_2pqgl"]
+[ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_attack.png" id="11_mtnyd"]
+
+[sub_resource type="Resource" id="Resource_wadw8"]
+script = ExtResource("6_07v1b")
+trail = 3
+reach = 75.0
+
+[sub_resource type="Resource" id="Resource_il0hr"]
+script = ExtResource("6_07v1b")
+trail = 2
+duration = 0.36
+ratio = 1.2
+reach = 80.0
+
+[sub_resource type="Resource" id="Resource_7dsho"]
+script = ExtResource("6_07v1b")
+trail = 4
+duration = 0.48
+contact = 0.5
+ratio = 1.7
+reach = 95.0
+distance = 34.0
+push = 38
+
+[sub_resource type="Resource" id="Resource_j8wih"]
+script = ExtResource("6_07v1b")
+invulnerable = true
+title = "闪避"
+icon = ExtResource("7_st37c")
+duration = 0.28
+active_end = 1.0
+cancel_from = 1.0
+distance = 112.0
+
+[sub_resource type="Resource" id="HorizontalWave"]
+script = ExtResource("event")
+kind = 2
+
+[sub_resource type="Resource" id="VerticalWave"]
+script = ExtResource("event")
+kind = 2
+style = "vertical"
+
+[sub_resource type="Resource" id="Resource_qqklv"]
+script = ExtResource("6_07v1b")
+title = "横月"
+follow_up = &"horizontal_rise"
+follow_open = 0.34
+follow_close = 1.15
+timeline = Array[ExtResource("event")]([SubResource("HorizontalWave")])
+icon = ExtResource("8_7mtqo")
+duration = 0.48
+cooldown = 3.0
+contact = 0.45
+ratio = 2.5
+speed = 510.0
+
+[sub_resource type="Resource" id="MoonRise"]
+script = ExtResource("6_07v1b")
+title = "月升"
+animation = &"attack2"
+timeline = Array[ExtResource("event")]([SubResource("VerticalWave")])
+duration = 0.5
+contact = 0.42
+ratio = 1.6
+speed = 480.0
+follow_up = &"horizontal_finish"
+follow_open = 0.36
+follow_close = 1.1
+
+[sub_resource type="Resource" id="MoonStep"]
+script = ExtResource("event")
+kind = 0
+start = 0.12
+end = 0.46
+travel = 68.0
+stop_gap = 42.0
+
+[sub_resource type="Resource" id="MoonFinish"]
+script = ExtResource("6_07v1b")
+title = "贯月"
+animation = &"attack3"
+timeline = Array[ExtResource("event")]([SubResource("MoonStep"), SubResource("HorizontalWave")])
+duration = 0.62
+contact = 0.46
+ratio = 2.4
+speed = 620.0
+
+[sub_resource type="Resource" id="Resource_qm22e"]
+script = ExtResource("6_07v1b")
+title = "纵月"
+timeline = Array[ExtResource("event")]([SubResource("VerticalWave")])
+icon = ExtResource("9_n11kd")
+duration = 0.56
+cooldown = 3.0
+contact = 0.45
+ratio = 3.0
+speed = 425.0
+
+[sub_resource type="Resource" id="MoonRainIntro"]
+script = ExtResource("cutin")
+portrait = ExtResource("portrait")
+title = "绯 红 月 雨"
+
+[sub_resource type="Resource" id="Seal"]
+script = ExtResource("event")
+kind = 9
+start = 0.6153846153846154
+end = 0.7307692307692307
+
+[sub_resource type="Resource" id="Rise"]
+script = ExtResource("event")
+kind = 6
+start = 0.02403846153846154
+end = 0.16826923076923075
+offset = Vector2(-14, -106)
+
+[sub_resource type="Resource" id="Volley"]
+script = ExtResource("event")
+kind = 7
+landings = Array[int]([340, 78, 255, 145, 390, 42, 205, 110])
+interval = 0.09
+recoil = Vector2(-4, -5)
+
+[sub_resource type="Resource" id="FinishClip"]
+script = ExtResource("event")
+kind = 8
+start = 0.5240384615384616
+clip = &"finish"
+
+[sub_resource type="Resource" id="Descend"]
+script = ExtResource("event")
+kind = 6
+start = 0.6875
+offset = Vector2(14, 106)
+
+[sub_resource type="Resource" id="Approach"]
+script = ExtResource("event")
+kind = 0
+start = 0.6875
+travel = 136.0
+stop_gap = 52.0
+
+[sub_resource type="Resource" id="Slash"]
+script = ExtResource("event")
+kind = 10
+start = 0.7163461538461539
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("event")
+kind = 11
+start = 0.798076923076923
+damage_scale = 3.75
+push = 45
+
+[sub_resource type="Resource" id="Resource_ows82"]
+script = ExtResource("6_07v1b")
+timeline = Array[ExtResource("event")]([SubResource("Seal"), SubResource("Rise"), SubResource("Volley"), SubResource("FinishClip"), SubResource("Descend"), SubResource("Approach"), SubResource("Slash"), SubResource("Impact")])
+invulnerable = true
+screen_tint = Color(0.39607844, 0.26666668, 0.39215687, 1)
+title = "月雨"
+cutin = SubResource("MoonRainIntro")
+icon = ExtResource("10_2pqgl")
+duration = 2.08
+contact = 0.16826923076923075
+active_end = 0.798076923076923
+cancel_from = 0.798076923076923
+ratio = 1.2
+speed = 800.0
+reach = 112.0
+
+[sub_resource type="Resource" id="Resource_yhuqo"]
+script = ExtResource("6_07v1b")
+duration = 0.3
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Resource_ev3tv"]
+script = ExtResource("6_07v1b")
+duration = 1.4
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Resource_qj08v"]
+script = ExtResource("6_07v1b")
+title = "普攻"
+icon = ExtResource("11_mtnyd")
+
+[resource]
+script = ExtResource("5_4d0sl")
+id = "sword"
+title = "绯红剑士"
+portrait = ExtResource("4_qq25j")
+accent = Color(1, 0.3372549, 0.45490196, 1)
+categories = Array[ExtResource("1_rkljd")]([ExtResource("2_aiwmw"), ExtResource("3_auaam")])
+animation_mode = 1
+rig_script = ExtResource("rig")
+petal_effects = true
+skill_one = &"horizontal"
+skill_two = &"vertical"
+ultimate = &"barrage"
+skills = Dictionary[StringName, ExtResource("6_07v1b")]({
+&"attack": SubResource("Resource_qj08v"),
+&"attack1": SubResource("Resource_wadw8"),
+&"attack2": SubResource("Resource_il0hr"),
+&"attack3": SubResource("Resource_7dsho"),
+&"barrage": SubResource("Resource_ows82"),
+&"death": SubResource("Resource_ev3tv"),
+&"dodge": SubResource("Resource_j8wih"),
+&"horizontal": SubResource("Resource_qqklv"),
+&"horizontal_rise": SubResource("MoonRise"),
+&"horizontal_finish": SubResource("MoonFinish"),
+&"hurt": SubResource("Resource_yhuqo"),
+&"vertical": SubResource("Resource_qm22e")
+})

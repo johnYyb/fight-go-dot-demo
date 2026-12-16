@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://stage.gd" id="1"]
+[ext_resource type="Resource" path="res://stages/castle_gate.tres" id="2"]
+
+[node name="Stage" type="Node"]
+script = ExtResource("1")
+stage = ExtResource("2")

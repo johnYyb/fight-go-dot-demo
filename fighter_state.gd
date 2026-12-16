@@ -1,0 +1,210 @@
+extends RefCounted
+
+enum State { MOVE, GUARD, COMBO, SKILL, DODGE, HURT, DEATH }
+
+var actor: FighterController
+var state := State.MOVE
+var action: StringName
+var pending: StringName
+var pending_direction := 0
+var buffered: StringName
+var buffer_time := 0.0
+var buffer_direction := 0
+var queued := false
+var skill_slot: StringName
+var follow_source: SkillData
+var follow_age := 0.0
+var stage := 0
+
+func _init(fighter: FighterController) -> void:
+	actor = fighter
+
+func reset() -> void:
+	state = State.MOVE
+	action = &""
+	pending = &""
+	buffered = &""
+	queued = false
+	skill_slot = &""
+	_clear_follow()
+
+func _clear_follow() -> void:
+	if follow_source and buffered == skill_slot:
+		buffered = &""
+	follow_source = null
+	follow_age = 0.0
+	stage = 0
+
+func follow_ready() -> bool:
+	return follow_source != null and follow_age + 0.000001 >= follow_source.follow_open
+
+func can_input_follow() -> bool:
+	return follow_source != null and follow_age + actor.data.input_buffer + 0.000001 >= follow_source.follow_open
+
+func transition(next: State, key: StringName = &"", slot: StringName = &"") -> void:
+	if actor.guarding:
+		if actor.parry_left > 0:
+			actor.retry = actor.data.retry_delay
+		actor.parry_left = 0
+		actor.queue_redraw()
+	if next == State.SKILL:
+		stage = stage + 1 if slot != &"" else 1
+		skill_slot = slot if slot != &"" else key
+		var part := actor.skills[key]
+		follow_source = part if part.follow_up != &"" else null
+		follow_age = 0.0
+	elif next != State.MOVE:
+		_clear_follow()
+		skill_slot = &""
+	state = next
+	action = key
+	actor.countering = false
+	queued = false
+	actor._reset_action_pose()
+	if next == State.GUARD:
+		if actor.retry <= 0 and actor.immune <= 0:
+			actor.parry_left = actor.settings.window
+		actor.queue_redraw()
+	if next in [State.MOVE, State.GUARD]:
+		return
+	buffered = &""
+	if pending == &"guard":
+		pending = &""
+	actor._enter_action(key)
+
+func can_cancel() -> bool:
+	match state:
+		State.MOVE, State.GUARD:
+			return true
+		State.COMBO, State.SKILL:
+			return actor.elapsed >= actor.skills[action].duration * actor.skills[action].cancel_from
+		_:
+			return false
+
+func release_guard() -> void:
+	if actor.guarding:
+		transition(State.MOVE)
+	if buffered == &"guard":
+		buffered = &""
+	if pending == &"guard":
+		pending = &""
+
+func request(key: StringName, direction: int) -> void:
+	if actor.hitstop:
+		if not actor.get_tree().paused and state != State.DEATH:
+			pending = key
+			pending_direction = direction
+		return
+	execute(key, direction)
+
+func execute(key: StringName, direction: int) -> void:
+	if actor.get_tree().paused or state == State.DEATH:
+		return
+	if key == &"guard" and (actor.guarding or actor.guard <= 0):
+		return
+	if (actor.height > 0 or actor.lift_speed > 0) and key not in [&"attack", &"dodge"]:
+		return
+	if follow_source and key == skill_slot:
+		if not can_input_follow():
+			return
+		if not follow_ready():
+			buffered = key
+			buffer_direction = direction
+			return
+		if direction != 0:
+			actor.facing = direction
+		transition(State.SKILL, follow_source.follow_up, key)
+		return
+	var ultimate := key == actor.data.ultimate
+	if actor.cooldowns.get(key, 0.0) > 0 or (ultimate and actor.rage < 100):
+		return
+	if key == &"dodge":
+		if state in [State.HURT, State.DODGE] or (skill_slot == actor.data.ultimate and not can_cancel()):
+			return
+	elif not can_cancel():
+		if key == &"attack" and state == State.COMBO and actor.combo + 1 < actor.data.combo.size():
+			queued = true
+			buffered = &""
+			return
+		if state != State.HURT:
+			queued = false
+			buffered = key
+			buffer_direction = direction
+			buffer_time = actor.data.input_buffer
+		return
+	if direction != 0:
+		actor.facing = direction
+	if key == &"jump":
+		_clear_follow()
+		release_guard()
+		transition(State.MOVE)
+		actor.lift_speed = actor.data.jump_speed
+		return
+	if key == &"guard":
+		transition(State.GUARD)
+		return
+	if key == &"attack":
+		var retaliate := actor.counter_left > 0
+		if retaliate:
+			actor.combo = actor.data.combo.size() - 1
+		elif state == State.COMBO:
+			actor.combo = (actor.combo + 1) % actor.data.combo.size()
+		else:
+			actor.combo = 0
+		transition(State.COMBO, actor.data.combo[actor.combo])
+		actor.countering = retaliate
+		actor.counter_left = 0
+		return
+	if ultimate:
+		actor.rage = 0
+	if actor.skills[key].cooldown > 0:
+		actor.cooldowns[key] = actor.skills[key].cooldown
+	transition(State.DODGE if key == &"dodge" else State.SKILL, key)
+
+func process_commands(dt: float, direction: int) -> void:
+	if pending != &"":
+		var held := pending
+		pending = &""
+		execute(held, pending_direction)
+	actor._tick_defense(dt)
+	if buffered != &"":
+		if follow_source and buffered == skill_slot:
+			if follow_ready():
+				execute(buffered, buffer_direction)
+		elif can_cancel():
+			var command := buffered
+			buffered = &""
+			execute(command, buffer_direction)
+		else:
+			buffer_time -= dt
+			if buffer_time <= 0:
+				buffered = &""
+	if action != &"" and can_cancel():
+		if queued:
+			execute(&"attack", 0)
+		elif direction != 0:
+			transition(State.MOVE)
+
+func advance(dt: float, direction: int, running: bool) -> void:
+	match state:
+		State.MOVE, State.GUARD:
+			actor._tick_move(dt, direction, running)
+		State.COMBO, State.SKILL, State.DODGE, State.HURT, State.DEATH:
+			actor._tick_action(dt, direction)
+	if follow_source:
+		follow_age += dt
+		if buffered == skill_slot and follow_ready():
+			if not actor.hitstop:
+				execute(buffered, buffer_direction)
+		elif follow_age > follow_source.follow_close + 0.000001:
+			_clear_follow()
+
+func complete() -> void:
+	if queued:
+		actor.combo += 1
+		transition(State.COMBO, actor.data.combo[actor.combo])
+	else:
+		var was_death := state == State.DEATH
+		transition(State.MOVE)
+		if was_death:
+			actor.defeated.emit()

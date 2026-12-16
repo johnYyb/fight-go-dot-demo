@@ -1,0 +1,79 @@
+class_name SkillData
+extends Resource
+
+const Event = preload("res://skill_event.gd")
+const Clip = preload("res://animation_data.gd")
+const Cutin = preload("res://cutin_data.gd")
+enum Trail { NONE, ARC, RISING, FLAT, THRUST }
+
+@export var title: String
+@export var icon: Texture2D
+## 不配置时直接播放招式。
+@export var cutin: Cutin
+## 留空时使用技能 ID；新技能可复用已有动画。
+@export var animation: StringName
+@export var timeline: Array[Event] = []
+@export var loop_frame_seconds := 0.0
+@export_range(0.01, 10, 0.01) var duration := 0.34
+@export var cooldown := 0.0
+## 动作总时长的比例：起手结束、判定结束、允许取消。
+@export_range(0, 1) var contact := 0.4
+@export_range(0, 1) var active_end := 0.7
+@export_range(0, 1) var cancel_from := 0.7
+@export var ratio := 1.0
+@export var reach := 76.0
+@export var distance := 13.0
+@export var push := 13
+@export var speed := 0.0
+## 普攻刀光形状，仅对连段动作生效。
+@export var trail := Trail.ARC
+## 动作全程不受伤害，例如闪避或部分大招。
+@export var invulnerable := false
+## 动作期间背景的调色，白色表示不变。
+@export var screen_tint := Color.WHITE
+@export_group("同键追击")
+## 下一段的技能 ID，留空表示本段结束。窗口从本段起手开始计秒。
+@export var follow_up: StringName
+@export var follow_open := 0.35
+@export var follow_close := 1.0
+
+func valid_timeline(has_disc: bool) -> bool:
+	var disc_count := 0
+	var last_clip := 0.0
+	for event in timeline:
+		if not event or not event.valid(contact, active_end, cancel_from):
+			return false
+		if event.kind in [Event.Kind.PROJECTILE, Event.Kind.VOLLEY] and speed <= 0:
+			return false
+		var first := contact if event.start < 0 else event.start
+		if event.kind == Event.Kind.VOLLEY and first * duration + (event.landings.size() - 1) * event.interval > cancel_from * duration:
+			return false
+		if event.kind == Event.Kind.CLIP:
+			if first <= last_clip or first >= 1:
+				return false
+			last_clip = first
+		if event.kind == Event.Kind.RETURNING_DISC:
+			disc_count += 1
+			if not has_disc or disc_count > 1:
+				return false
+	return not timeline.is_empty()
+
+func clip_at(key: StringName, t: float) -> StringName:
+	for event in timeline:
+		if event.kind == Event.Kind.CLIP and t >= (contact if event.start < 0 else event.start):
+			key = event.clip
+	return key
+
+func frame_at(t: float, animation_data: Clip) -> int:
+	var first := 0.0
+	var last := 1.0
+	for event in timeline:
+		if event.kind != Event.Kind.CLIP:
+			continue
+		var at := contact if event.start < 0 else event.start
+		if at > t:
+			last = at
+			break
+		first = at
+	var interval := loop_frame_seconds if loop_frame_seconds > 0 else (last - first) * duration / animation_data.count()
+	return animation_data.frame_at((t - first) * duration, interval, loop_frame_seconds > 0)

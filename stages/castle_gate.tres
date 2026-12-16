@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=24 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/maps/courtyard.png" id="1_ou1wm"]
+[ext_resource type="Script" path="res://stage_data.gd" id="2_040ue"]
+[ext_resource type="Script" path="res://wave_data.gd" id="3_qh6f4"]
+[ext_resource type="Script" path="res://spawn_data.gd" id="4_irbdj"]
+[ext_resource type="Resource" path="res://enemies/grunt.tres" id="5_i3m3o"]
+[ext_resource type="Resource" path="res://enemies/brute.tres" id="6_0jmcw"]
+[ext_resource type="Resource" path="res://enemies/warlord.tres" id="7_bjmn3"]
+
+[sub_resource type="Resource" id="Resource_rg26o"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+
+[sub_resource type="Resource" id="Resource_3x7be"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+side = -1
+delay = 0.8
+
+[sub_resource type="Resource" id="Resource_1ce1o"]
+script = ExtResource("3_qh6f4")
+trigger_x = 520.0
+spawns = Array[ExtResource("4_irbdj")]([SubResource("Resource_rg26o"), SubResource("Resource_3x7be")])
+
+[sub_resource type="Resource" id="Resource_6qovd"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+
+[sub_resource type="Resource" id="Resource_secyp"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+side = -1
+delay = 0.6
+
+[sub_resource type="Resource" id="Resource_qa8py"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("6_0jmcw")
+delay = 1.6
+
+[sub_resource type="Resource" id="Resource_46rgn"]
+script = ExtResource("3_qh6f4")
+trigger_x = 1000.0
+spawns = Array[ExtResource("4_irbdj")]([SubResource("Resource_6qovd"), SubResource("Resource_secyp"), SubResource("Resource_qa8py")])
+
+[sub_resource type="Resource" id="Resource_tf5sk"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+side = -1
+
+[sub_resource type="Resource" id="Resource_tn7r4"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+delay = 0.4
+
+[sub_resource type="Resource" id="Resource_rp2jn"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+side = -1
+delay = 2.0
+
+[sub_resource type="Resource" id="Resource_ueejf"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("6_0jmcw")
+delay = 3.0
+
+[sub_resource type="Resource" id="Resource_e87t4"]
+script = ExtResource("3_qh6f4")
+trigger_x = 1500.0
+banner = "夹  击"
+spawns = Array[ExtResource("4_irbdj")]([SubResource("Resource_tf5sk"), SubResource("Resource_tn7r4"), SubResource("Resource_rp2jn"), SubResource("Resource_ueejf")])
+
+[sub_resource type="Resource" id="Resource_17v8e"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("7_bjmn3")
+
+[sub_resource type="Resource" id="Resource_1w1x4"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+side = -1
+delay = 6.0
+
+[sub_resource type="Resource" id="Resource_wexn1"]
+script = ExtResource("4_irbdj")
+enemy = ExtResource("5_i3m3o")
+delay = 6.5
+
+[sub_resource type="Resource" id="Resource_4p1xe"]
+script = ExtResource("3_qh6f4")
+trigger_x = 2000.0
+banner = "首领  赤岩督军"
+spawns = Array[ExtResource("4_irbdj")]([SubResource("Resource_17v8e"), SubResource("Resource_1w1x4"), SubResource("Resource_wexn1")])
+
+[resource]
+script = ExtResource("2_040ue")
+id = "castle_gate"
+title = "第一关 · 城门"
+backdrop = ExtResource("1_ou1wm")
+waves = Array[ExtResource("3_qh6f4")]([SubResource("Resource_1ce1o"), SubResource("Resource_46rgn"), SubResource("Resource_e87t4"), SubResource("Resource_4p1xe")])

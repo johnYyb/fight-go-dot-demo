@@ -1,0 +1,264 @@
+extends Node2D
+
+signal back_requested
+signal hero_down
+const Roster = preload("res://roster.gd")
+const Fighter = preload("res://fighter.gd")
+const HUD = preload("res://hud.gd")
+const Dummy = preload("res://training_dummy.gd")
+const Hurtbox = preload("res://hurtbox.gd")
+const FX = preload("res://combat_fx.gd")
+const HITSTOP := 0.05
+const PARRY_STOP := 0.08
+const DOUBLE_TAP_TIME := 0.25
+const MOVE_ACTIONS := {&"move_left": -1, &"move_right": 1}
+## 英雄可移动的左右边界，以及死亡后的复活位置。
+@export var arena_bounds := Vector2(44, 596)
+@export var spawn_x := 218.0
+## 场景中的木桩之外，再按间距额外生成的数量。
+@export var extra_dummies := 1
+## 关闭后不放木桩、不能切换英雄，由关卡接管场景。
+@export var training_mode := true
+@export var dummy_spacing := 120.0
+var selected := 0
+@onready var hero: Fighter = $Hero
+@onready var hud: HUD = $HUD
+@onready var dummy: Dummy = $Dummy
+@onready var camera: Camera2D = $Camera2D
+@onready var backdrop: CanvasItem = $Background
+var dummies: Array[Dummy] = []
+## 每个物理帧会被调用 tick(dt) 的额外对象，例如敌人，顿帧时同样冻结。
+var actors: Array[Node] = []
+var freeze := 0.0
+var total := 0
+var shake := 2
+var clock := 0.0
+var held_directions: Dictionary[int, int] = {}
+var last_tap := 0
+var tap_left := 0.0
+var run_direction := 0
+
+## 暂停（大招特写）期间仍接收方向键，保证按住的方向在恢复后依然有效。
+class MoveListener extends Node:
+	var arena: Node
+	func _input(event: InputEvent) -> void:
+		arena._move_event(event)
+
+func _ready() -> void:
+	hero.draw.connect(func(): FX.shadow(hero))
+	hero.hit.connect(_hit)
+	hero.parried.connect(_parried)
+	hero.damaged.connect(_damaged)
+	hero.defeated.connect(_hero_defeated)
+	hero.bounds = arena_bounds
+	hud.command.connect(_command)
+	hud.guard_released.connect(hero.release_guard)
+	hud.left.button_down.connect(_move_input.bind(-1, -1, true))
+	hud.left.button_up.connect(_move_input.bind(-1, -1, false))
+	hud.right.button_down.connect(_move_input.bind(1, 1, true))
+	hud.right.button_up.connect(_move_input.bind(1, 1, false))
+	hud.back_requested.connect(_back)
+	hud.switch_requested.connect(_switch_character)
+	var listener := MoveListener.new()
+	listener.arena = self
+	listener.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(listener)
+	if training_mode:
+		dummies.append(dummy)
+		for i in extra_dummies:
+			spawn_dummy(dummy.position.x + dummy_spacing * (i + 1))
+	else:
+		remove_child(dummy)
+		dummy.free()
+	if Roster.load_all().is_empty():
+		set_physics_process(false)
+		return
+	select_hero(selected)
+	hero.queue_redraw()
+	hud.refresh(hero, total)
+
+func _hero_defeated() -> void:
+	if training_mode:
+		hero.respawn(spawn_x)
+	else:
+		hero_down.emit()
+
+func spawn_dummy(x: float) -> Dummy:
+	var extra := Dummy.new()
+	extra.position = Vector2(x, dummy.position.y)
+	extra.z_index = dummy.z_index
+	add_child(extra)
+	dummies.append(extra)
+	return extra
+
+func remove_dummy(target: Dummy) -> void:
+	dummies.erase(target)
+	remove_child(target)
+	target.queue_free()
+
+func _direction() -> int:
+	var directions := held_directions.values()
+	return int(directions.has(1)) - int(directions.has(-1))
+
+func _move_input(source: int, direction: int, pressed: bool) -> void:
+	if not pressed:
+		held_directions.erase(source)
+		if _direction() != run_direction:
+			run_direction = 0
+		return
+	var already_held := held_directions.values().has(direction)
+	held_directions[source] = direction
+	if already_held:
+		return
+	if last_tap == direction and tap_left > 0:
+		run_direction = direction
+		last_tap = 0
+	else:
+		run_direction = 0
+		last_tap = direction
+		tap_left = DOUBLE_TAP_TIME
+
+func _source(event: InputEvent) -> int:
+	if event is InputEventKey:
+		return event.physical_keycode if event.physical_keycode else event.keycode
+	if event is InputEventJoypadButton:
+		return 1_000_000 + event.device * 128 + event.button_index
+	return 2_000_000
+
+func _move_event(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	for action: StringName in MOVE_ACTIONS:
+		if event.is_action(action):
+			_move_input(_source(event), MOVE_ACTIONS[action], event.is_pressed())
+			return
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		held_directions.clear()
+		last_tap = 0
+		run_direction = 0
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if event.is_action_released(&"guard"):
+		hero.release_guard()
+		return
+	for action: StringName in hud.keys:
+		if event.is_action_pressed(action):
+			_command(hud.keys[action])
+			return
+	if event.is_action_pressed(&"jump"):
+		_command(&"jump")
+	elif event.is_action_pressed(&"guard"):
+		_command(&"guard")
+	elif event.is_action_pressed(&"switch_hero"):
+		_switch_character()
+	elif event.is_action_pressed(&"toggle_counter") and training_mode:
+		hud.counter.button_pressed = not hud.counter.button_pressed
+	elif event.is_action_pressed(&"back"):
+		_back()
+
+func _back() -> void:
+	if back_requested.get_connections().is_empty():
+		var err := get_tree().change_scene_to_file("res://lobby.tscn")
+		if err != OK:
+			push_error(error_string(err))
+	else:
+		back_requested.emit()
+
+func _freeze(seconds: float, offset: Vector2) -> void:
+	freeze = maxf(freeze, seconds)
+	hero.hitstop = true
+	camera.offset = offset
+
+func _parried() -> void:
+	_freeze(PARRY_STOP, Vector2(2, 1))
+	hud.refresh(hero, total)
+
+func _command(key: StringName) -> void:
+	hero.request(key, _direction())
+
+func _switch_character() -> void:
+	if not training_mode or Roster.heroes.size() < 2:
+		return
+	select_hero((selected + 1) % Roster.heroes.size())
+
+func select_hero(index: int) -> void:
+	last_tap = 0
+	run_direction = 0
+	selected = index
+	hero.select_hero(Roster.heroes[index])
+	hero.bounds = arena_bounds
+	hud.select_hero(hero.data, Roster.heroes[(index + 1) % Roster.heroes.size()])
+	hud.selector.visible = training_mode and hud.selector.visible
+	hud.counter.visible = training_mode
+	total = 0
+	backdrop.modulate = Color.WHITE
+	freeze = 0
+	camera.offset = Vector2.ZERO
+	for target in dummies:
+		target.reset()
+	hud.refresh(hero, total)
+
+func _physics_process(dt: float) -> void:
+	clock += dt
+	tap_left = maxf(0, tap_left - dt)
+	if freeze > 0.000001:
+		freeze = maxf(0, freeze - dt)
+		if freeze <= 0.000001:
+			freeze = 0
+			hero.hitstop = false
+		camera.offset = Vector2(-camera.offset.x, randi_range(-1, 1)) if freeze > 0 else Vector2.ZERO
+		return
+	var tint: Color = hero.skills[hero.action].screen_tint if hero.action != &"" else Color.WHITE
+	backdrop.modulate = backdrop.modulate.lerp(tint, minf(1, dt * 10))
+	for target in dummies:
+		target.update_state(dt, hud.counter.button_pressed)
+	if freeze > 0:
+		return
+	var direction := _direction()
+	hero.tick(dt, direction, direction != 0 and direction == run_direction)
+	for target in dummies:
+		target.update_motion(dt)
+	for i in range(actors.size() - 1, -1, -1):
+		if is_instance_valid(actors[i]):
+			actors[i].tick(dt)
+		else:
+			actors.remove_at(i)
+	hud.refresh(hero, total)
+
+func _hit(target: Hurtbox, damage: int, push: int) -> void:
+	total += damage
+	shake = 3 if absi(push) >= 30 else 2
+	_freeze(HITSTOP, Vector2(shake, 1))
+	var anchor := target.global_position
+	var number := Label.new()
+	number.text = str(damage)
+	number.position = anchor + Vector2(randf_range(-18, 0), -104)
+	# 连续快速命中同一目标时左右交替，避免数字重叠。
+	if clock - float(target.get_meta(&"number_time", -1.0)) < 0.15:
+		var side := -int(target.get_meta(&"number_side", 1))
+		target.set_meta(&"number_side", side)
+		number.position.x = anchor.x - 14 + side * 20
+	target.set_meta(&"number_time", clock)
+	number.add_theme_color_override("font_color", Color("ffdd69"))
+	number.add_theme_constant_override("outline_size", 4)
+	add_child(number)
+	var tween := number.create_tween()
+	tween.tween_property(number, "position:y", number.position.y - 34, 0.5)
+	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.3).set_delay(0.2)
+	tween.tween_callback(number.queue_free)
+
+func _damaged(amount: int, guarded: bool) -> void:
+	var number := Label.new()
+	number.text = str(amount)
+	number.position = hero.global_position + Vector2(-8, -112)
+	number.add_theme_color_override("font_color", Color("9ad4ff") if guarded else Color("ff6b6b"))
+	number.add_theme_constant_override("outline_size", 4)
+	add_child(number)
+	var tween := number.create_tween()
+	tween.tween_property(number, "position:y", number.position.y - 30, 0.5)
+	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.3).set_delay(0.2)
+	tween.tween_callback(number.queue_free)
