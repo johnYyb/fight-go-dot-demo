@@ -11,6 +11,8 @@ var buffered: StringName
 var buffer_time := 0.0
 var buffer_direction := 0
 var queued := false
+var queued_direction := 0
+var combo_left := 0.0
 var guard_held := false
 var skill_slot: StringName
 var follow_slot: StringName
@@ -27,6 +29,7 @@ func reset() -> void:
 	pending = &""
 	buffered = &""
 	queued = false
+	combo_left = 0.0
 	guard_held = false
 	skill_slot = &""
 	_clear_follow()
@@ -46,6 +49,9 @@ func can_input_follow() -> bool:
 	return follow_source != null and follow_age + actor.data.input_buffer + 0.000001 >= follow_source.follow_open
 
 func transition(next: State, key: StringName = &"", slot: StringName = &"") -> void:
+	combo_left = 0.0
+	if state == State.COMBO and next == State.MOVE and not actor.countering and actor.combo + 1 < actor.data.combo.size():
+		combo_left = actor.data.input_buffer
 	var was_guarding := actor.guarding
 	if was_guarding:
 		if actor.parry_left > 0:
@@ -78,12 +84,18 @@ func transition(next: State, key: StringName = &"", slot: StringName = &"") -> v
 		pending = &""
 	actor._enter_action(key)
 
-func can_cancel() -> bool:
+func can_cancel(command: StringName = &"") -> bool:
 	match state:
 		State.MOVE, State.GUARD:
 			return true
 		State.COMBO, State.SKILL:
-			return actor.elapsed >= actor.skills[action].duration * actor.skills[action].cancel_from
+			var skill := actor.skills[action]
+			var point := skill.cancel_point(command, skill_slot == actor.data.ultimate)
+			# 单段普攻命中后可在移动取消点接段，但不能截断本段判定或多段时间轴。
+			if command == &"attack" and state == State.COMBO and not actor.countering and actor.hits > 0 \
+					and actor.start_height == 0 and actor.combo + 1 < actor.data.combo.size() and skill.timeline.is_empty():
+				point = minf(point, maxf(skill.active_end, skill.cancel_point(&"move", false)))
+			return actor.elapsed + 0.000001 >= skill.duration * point
 		_:
 			return false
 
@@ -97,6 +109,8 @@ func release_guard() -> void:
 		pending = &""
 
 func request(key: StringName, direction: int) -> void:
+	if key == &"jump":
+		actor.jump_held = true
 	if key == &"guard":
 		if guard_held or actor.get_tree().paused or state == State.DEATH:
 			return
@@ -108,16 +122,42 @@ func request(key: StringName, direction: int) -> void:
 		return
 	execute(key, direction)
 
+func _needs_ground(key: StringName) -> bool:
+	if key == &"jump":
+		return true
+	if key == actor.data.skill_one or key == actor.data.skill_two or key == actor.data.ultimate:
+		return not actor.skills[key].allow_air
+	return false
+
+func _buffer(key: StringName, direction: int) -> void:
+	queued = false
+	buffered = key
+	buffer_direction = direction
+	buffer_time = actor.data.input_buffer
+
+func _consume_buffer() -> void:
+	var command := buffered
+	buffered = &""
+	execute(command, buffer_direction)
+
+func on_landed() -> void:
+	if actor.hitstop or (follow_source and buffered == follow_slot):
+		return
+	if _needs_ground(buffered) and can_cancel(buffered):
+		_consume_buffer()
+
 func execute(key: StringName, direction: int) -> void:
 	if actor.get_tree().paused or state == State.DEATH:
 		return
 	if key == &"guard" and (actor.guarding or actor.guard_broken or actor.guard <= 0):
 		return
 	var following := follow_source != null and key == follow_slot
-	if key == &"jump" and state == State.MOVE and actor.height > 0 and actor.lift_speed < 0 and actor.data.input_buffer > 0:
-		buffered = key
-		buffer_direction = direction
-		buffer_time = actor.data.input_buffer
+	var ultimate := key == actor.data.ultimate
+	if not following and (actor.cooldowns.get(key, 0.0) > 0 or (ultimate and actor.rage < 100)):
+		return
+	if not following and actor.height > 0 and actor.lift_speed < 0 and _needs_ground(key):
+		if state != State.HURT and actor.data.input_buffer > 0:
+			_buffer(key, direction)
 		return
 	if (actor.height > 0 or actor.lift_speed > 0) and key not in [&"attack", &"dodge"]:
 		var part := actor.skills.get(follow_source.follow_up if following else key) as SkillData
@@ -134,22 +174,16 @@ func execute(key: StringName, direction: int) -> void:
 			actor.facing = direction
 		transition(State.SKILL, follow_source.follow_up, key)
 		return
-	var ultimate := key == actor.data.ultimate
-	if actor.cooldowns.get(key, 0.0) > 0 or (ultimate and actor.rage < 100):
+	if key == &"dodge" and state in [State.HURT, State.DODGE]:
 		return
-	if key == &"dodge":
-		if state in [State.HURT, State.DODGE] or (skill_slot == actor.data.ultimate and not can_cancel()):
-			return
-	elif not can_cancel():
+	if not can_cancel(key):
 		if key == &"attack" and state == State.COMBO and actor.combo + 1 < actor.data.combo.size():
 			queued = true
+			queued_direction = direction
 			buffered = &""
 			return
-		if state != State.HURT:
-			queued = false
-			buffered = key
-			buffer_direction = direction
-			buffer_time = actor.data.input_buffer
+		if state != State.HURT and actor.data.input_buffer > 0:
+			_buffer(key, direction)
 		return
 	if direction != 0:
 		actor.facing = direction
@@ -157,6 +191,7 @@ func execute(key: StringName, direction: int) -> void:
 		if not follow_source or not actor.skills[follow_source.follow_up].allow_air:
 			_clear_follow()
 		transition(State.MOVE)
+		combo_left = 0.0
 		actor.lift_speed = actor.data.jump_speed
 		return
 	if key == &"guard":
@@ -169,7 +204,7 @@ func execute(key: StringName, direction: int) -> void:
 		if retaliate:
 			actor.begin_counter()
 			actor.combo = actor.data.combo.size() - 1
-		elif state == State.COMBO:
+		elif state == State.COMBO or combo_left > 0:
 			actor.combo = (actor.combo + 1) % actor.data.combo.size()
 		else:
 			actor.combo = 0
@@ -185,28 +220,28 @@ func execute(key: StringName, direction: int) -> void:
 	transition(State.DODGE if key == &"dodge" else State.SKILL, key)
 
 func process_commands(dt: float, direction: int) -> void:
+	combo_left = maxf(0, combo_left - dt)
 	if pending != &"":
 		var held := pending
 		pending = &""
 		execute(held, pending_direction)
 	actor._tick_defense(dt)
 	if buffered != &"":
+		var waiting_for_ground := actor.height > 0 and _needs_ground(buffered)
 		if follow_source and buffered == follow_slot:
 			if follow_ready():
 				execute(buffered, buffer_direction)
-		elif can_cancel() and not (buffered == &"jump" and actor.height > 0):
-			var command := buffered
-			buffered = &""
-			execute(command, buffer_direction)
+		elif not waiting_for_ground and can_cancel(buffered):
+			_consume_buffer()
 		else:
 			buffer_time -= dt
-			if buffer_time <= 0:
+			# 本帧稍后才结算落地，恰好到达窗口末端的输入仍然有效。
+			if buffer_time < -0.000001 or (not waiting_for_ground and buffer_time <= 0):
 				buffered = &""
-	if action != &"" and can_cancel():
-		if queued:
-			execute(&"attack", 0)
-		elif direction != 0:
-			transition(State.MOVE)
+	if queued and can_cancel(&"attack"):
+		execute(&"attack", queued_direction)
+	elif action != &"" and direction != 0 and not queued and buffered == &"" and can_cancel(&"move"):
+		transition(State.MOVE)
 
 func advance(dt: float, direction: int, running: bool) -> void:
 	match state:
@@ -227,6 +262,8 @@ func advance(dt: float, direction: int, running: bool) -> void:
 
 func complete() -> void:
 	if queued:
+		if queued_direction != 0:
+			actor.facing = queued_direction
 		actor.combo += 1
 		transition(State.COMBO, actor.data.combo[actor.combo])
 	else:

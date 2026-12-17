@@ -11,6 +11,8 @@ var player: AnimationPlayer
 var model: Node2D
 var motion: StringName
 var clock := 0.0
+var defense_length := 0.0
+var weight_shift := Vector2.ZERO
 var preview := false
 
 func setup(hero: Hero, in_lobby := false, facing := 1) -> void:
@@ -46,6 +48,8 @@ func setup(hero: Hero, in_lobby := false, facing := 1) -> void:
 	locomotion(0, facing, 0, 0, 0, 0)
 
 func reset_pose(height: float) -> void:
+	if not preview:
+		transform = Transform2D.IDENTITY
 	if rig:
 		rig.position = Vector2(0, -height)
 	elif player:
@@ -57,6 +61,7 @@ func reset_pose(height: float) -> void:
 		body.scale = Vector2.ONE
 
 func locomotion(dt: float, facing: int, pace: float, travel: float, height: float, lift: float) -> void:
+	defense_length = 0
 	reset_pose(height)
 	var key: StringName = &"run" if pace > 0 else &"idle"
 	if rig:
@@ -87,7 +92,78 @@ func locomotion(dt: float, facing: int, pace: float, travel: float, height: floa
 		body.rotation = -facing * lift * 0.00023
 	clip.apply(body, index, Vector2.ZERO if preview else body.position, facing)
 
+func plant_feet(direction: int, turning := false) -> void:
+	if direction == 0:
+		weight_shift = Vector2(0, 0.04 if rig else 0.1)
+	elif turning:
+		weight_shift = Vector2(direction * 0.12, 0.07)
+	else:
+		weight_shift = Vector2(-direction * 0.09, 0.055)
+
+func settle(dt: float) -> void:
+	if weight_shift == Vector2.ZERO:
+		return
+	# 以脚底为原点改变重心，保持原生动画库的左右镜像。
+	var across := Vector2(1 + weight_shift.y * 0.35, 0)
+	var down := Vector2(-weight_shift.x, 1 - weight_shift.y)
+	transform = Transform2D(across, down, Vector2.ZERO) * transform
+	weight_shift = weight_shift.move_toward(Vector2.ZERO, dt * 1.1)
+
+func _defense_duration(key: StringName) -> float:
+	if rig:
+		return rig.defense_duration(key)
+	if player:
+		return data.animation_library.get_animation(key).length if data.animation_library.has_animation(key) else 0.0
+	var clip := data.frame_data(key)
+	if not clip:
+		return 0.0
+	if clip.frame_durations.is_empty():
+		return clip.count() * (0.16 if key == &"guard" else 1.0 / 30)
+	var duration := 0.0
+	for seconds in clip.frame_durations:
+		duration += seconds
+	return duration
+
+func start_defense(key: StringName, facing: int, holding: bool) -> void:
+	defense_length = _defense_duration(key)
+	if defense_length <= 0 and holding and key != &"guard":
+		key = &"guard"
+		defense_length = _defense_duration(key)
+	if defense_length <= 0:
+		locomotion(0, facing, 0, 0, 0, 0)
+		return
+	reset_pose(0)
+	clock = 0
+	motion = key
+	_sample_defense(0, facing)
+
+func advance_defense(dt: float, facing: int, holding: bool) -> bool:
+	if defense_length <= 0:
+		return false
+	clock += dt
+	if clock >= defense_length:
+		if motion == &"guard":
+			clock = fposmod(clock, defense_length)
+		elif holding:
+			start_defense(&"guard", facing, true)
+			return true
+		else:
+			return false
+	_sample_defense(dt, facing)
+	return true
+
+func _sample_defense(dt: float, facing: int) -> void:
+	if rig:
+		rig.scale = Vector2(facing, 1) * data.rig_scale
+		rig.combat(dt, motion, clock / defense_length, clock, 0, 0)
+	elif player:
+		_sample(clock, facing, Vector2.ZERO)
+	else:
+		var clip := data.frame_data(motion)
+		clip.apply(body, clip.frame_at(clock, defense_length / clip.count()), data.sprite_offset, facing)
+
 func action(key: StringName, dt: float, elapsed: float, facing: int, height: float, offset := Vector2.ZERO, roll := 0.0) -> void:
+	defense_length = 0
 	var skill := data.skills[key]
 	var t := minf(1, elapsed / skill.duration)
 	motion = data.animation_for(skill.clip_at(key, t))

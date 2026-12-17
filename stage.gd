@@ -9,6 +9,7 @@ const Spawn = preload("res://spawn_data.gd")
 const Enemy = preload("res://enemy.gd")
 const Roster = preload("res://roster.gd")
 const HUD = preload("res://hud.gd")
+const UI_FONT = preload("res://assets/fonts/ui.tres")
 const SCREEN := Vector2(640, 360)
 const EDGE := 44.0
 const SPAWN_MARGIN := 40.0
@@ -36,10 +37,8 @@ var go_label: Label
 var banner_label: Label
 var overlay: Control
 var result_buttons: Array[Button] = []
-var font := SystemFont.new()
 
 func _ready() -> void:
-	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"])
 	if not stage or not stage.valid():
 		push_error("关卡配置无效或未设置")
 		set_physics_process(false)
@@ -50,7 +49,7 @@ func _ready() -> void:
 
 func _label(size: int, tint: Color) -> Label:
 	var label := Label.new()
-	label.add_theme_font_override("font", font)
+	label.add_theme_font_override("font", UI_FONT)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", tint)
 	label.add_theme_constant_override("outline_size", 4)
@@ -240,7 +239,7 @@ func _panel(heading: String, tint: Color, subtitle: String) -> void:
 	head.size = Vector2(SCREEN.x, 50)
 	head.position = Vector2(0, 96)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_override("font", font)
+	head.add_theme_font_override("font", UI_FONT)
 	head.add_theme_font_size_override("font_size", 38)
 	head.add_theme_color_override("font_color", tint)
 	head.add_theme_constant_override("outline_size", 6)
@@ -251,7 +250,7 @@ func _panel(heading: String, tint: Color, subtitle: String) -> void:
 	sub.size = Vector2(SCREEN.x, 20)
 	sub.position = Vector2(0, 150)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", font)
+	sub.add_theme_font_override("font", UI_FONT)
 	sub.add_theme_font_size_override("font_size", 13)
 	overlay.add_child(sub)
 	var labels := [HUD.key_label(&"retry_stage") + "  重新挑战", HUD.key_label(&"back") + "  返回英雄大厅"]
@@ -263,7 +262,7 @@ func _panel(heading: String, tint: Color, subtitle: String) -> void:
 		button.pressed.connect(arena.audio.play.bind(arena.Audio.UI))
 		button.position = Vector2(180 + i * 150, 190)
 		button.size = Vector2(130, 34)
-		button.add_theme_font_override("font", font)
+		button.add_theme_font_override("font", UI_FONT)
 		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(actions[i])
 		overlay.add_child(button)
@@ -271,7 +270,7 @@ func _panel(heading: String, tint: Color, subtitle: String) -> void:
 	result_buttons[0].grab_focus()
 	var hint := Label.new()
 	hint.text = "方向键选择  ·  回车确认"
-	hint.add_theme_font_override("font", font)
+	hint.add_theme_font_override("font", UI_FONT)
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.modulate = Color("c8d7ee")
 	hint.position = Vector2(0, 235)

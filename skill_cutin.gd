@@ -22,9 +22,7 @@ func _ready() -> void:
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	banner.modulate.a = 0
 	banner.add_child(portrait)
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"])
-	title.add_theme_font_override("font", font)
+	title.add_theme_font_override("font", preload("res://assets/fonts/ui.tres"))
 	title.add_theme_font_size_override("font_size", config.font_size)
 	title.add_theme_color_override("font_color", config.title_color)
 	title.add_theme_constant_override("outline_size", 3)

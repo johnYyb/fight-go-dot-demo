@@ -1,4 +1,13 @@
-[gd_resource type="Resource" load_steps=85 format=3]
+[gd_resource type="Resource" load_steps=96 format=3]
+
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/guard_start.png" id="guard_start"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/guard.png" id="guard"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/guard_hit.png" id="guard_hit"]
+[ext_resource type="Texture2D" path="res://heroes/shade/assets/parry.png" id="parry"]
+
+[ext_resource type="Resource" path="res://assets/effects/quick.tres" id="quick_fx"]
+[ext_resource type="Resource" path="res://assets/effects/light.tres" id="light_fx"]
+[ext_resource type="Resource" path="res://assets/effects/finisher.tres" id="finish_fx"]
 
 [ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
 [ext_resource type="Resource" path="res://assets/effects/counter.tres" id="counter_fx"]
@@ -33,6 +42,30 @@
 [ext_resource type="Texture2D" path="res://heroes/shade/assets/dash3.png" id="dash3"]
 [ext_resource type="Texture2D" path="res://heroes/shade/assets/spin.png" id="spin"]
 [ext_resource type="Texture2D" path="res://heroes/shade/assets/cross.png" id="cross"]
+
+[sub_resource type="Resource" id="GuardStart"]
+script = ExtResource("clip")
+texture = ExtResource("guard_start")
+columns = 4
+frame_durations = Array[float]([0.016, 0.024, 0.024, 0.03])
+
+[sub_resource type="Resource" id="Guard"]
+script = ExtResource("clip")
+texture = ExtResource("guard")
+columns = 8
+loop = true
+
+[sub_resource type="Resource" id="GuardHit"]
+script = ExtResource("clip")
+texture = ExtResource("guard_hit")
+columns = 6
+frame_durations = Array[float]([0.02, 0.03, 0.025, 0.025, 0.025, 0.025])
+
+[sub_resource type="Resource" id="Parry"]
+script = ExtResource("clip")
+texture = ExtResource("parry")
+columns = 6
+frame_durations = Array[float]([0.018, 0.028, 0.025, 0.024, 0.022, 0.02])
 
 [sub_resource type="Resource" id="Idle"]
 script = ExtResource("clip")
@@ -119,8 +152,13 @@ icon = ExtResource("attack_icon")
 
 [sub_resource type="Resource" id="Cut1"]
 script = ExtResource("skill")
-duration = 0.24
-contact = 0.375
+duration = 0.16
+contact = 0.31
+active_end = 0.56
+move_cancel_from = 0.56
+jump_cancel_from = 0.48
+guard_cancel_from = 0.36
+hit_effect = ExtResource("quick_fx")
 ratio = 0.8
 reach = 68.0
 distance = 12.0
@@ -152,7 +190,11 @@ push = 7
 [sub_resource type="Resource" id="Cut2"]
 script = ExtResource("skill")
 timeline = Array[ExtResource("event")]([SubResource("TwinFirst"), SubResource("TwinLast")])
-duration = 0.26
+duration = 0.23
+contact = 0.3
+guard_cancel_from = 0.6
+jump_cancel_from = 0.65
+hit_effect = ExtResource("quick_fx")
 trail = 2
 ratio = 0.9
 reach = 72.0
@@ -160,7 +202,13 @@ distance = 14.0
 
 [sub_resource type="Resource" id="Cut3"]
 script = ExtResource("skill")
-duration = 0.3
+duration = 0.245
+contact = 0.33
+active_end = 0.57
+move_cancel_from = 0.57
+jump_cancel_from = 0.5
+guard_cancel_from = 0.4
+hit_effect = ExtResource("light_fx")
 trail = 4
 ratio = 1.05
 reach = 81.0
@@ -170,7 +218,9 @@ push = 9
 [sub_resource type="Resource" id="Cut4"]
 script = ExtResource("skill")
 windup_pixels = 9.0
-duration = 0.42
+duration = 0.36
+guard_cancel_from = 0.54
+hit_effect = ExtResource("finish_fx")
 trail = 3
 ratio = 1.55
 reach = 85.0
@@ -439,12 +489,20 @@ accent = Color(0.22, 0.93, 0.86, 1)
 categories = Array[ExtResource("category")]([ExtResource("agile"), ExtResource("melee")])
 max_hp = 880
 speed = 212.0
+attack_inertia = 0.8
+attack_assist = 12.0
+fall_gravity_scale = 1.8
 acceleration = 4200.0
-turn_boost = 3.0
+braking = 9600.0
+turn_boost = 4.2
 dodge_burst = 0.85
 sprite_offset = Vector2(0, -46)
 animations = Dictionary[StringName, ExtResource("clip")]({
 &"idle": SubResource("Idle"),
+&"guard_start": SubResource("GuardStart"),
+&"guard": SubResource("Guard"),
+&"guard_hit": SubResource("GuardHit"),
+&"parry": SubResource("Parry"),
 &"run": SubResource("Run"),
 &"attack1": SubResource("Attack1"),
 &"attack2": SubResource("Attack2"),

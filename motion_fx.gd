@@ -4,19 +4,19 @@ class Burst:
 	var origin: Vector2
 	var direction: int
 	var color: Color
-	var impact: bool
+	var impact_scale: float
 	var age := 0.0
 
 var bursts: Array[Burst] = []
 var time := 0.0
 var scroll := 0.0
 
-func emit(point: Vector2, direction: int, color: Color, impact := false) -> void:
+func emit(point: Vector2, direction: int, color: Color, impact_scale := 0.0) -> void:
 	var burst := Burst.new()
 	burst.origin = point
 	burst.direction = direction
 	burst.color = color
-	burst.impact = impact
+	burst.impact_scale = impact_scale
 	bursts.append(burst)
 	queue_redraw()
 
@@ -25,7 +25,7 @@ func advance(dt: float, camera_x: float) -> void:
 	scroll = camera_x - 320
 	for i in range(bursts.size() - 1, -1, -1):
 		var burst := bursts[i]
-		burst.age += dt / (0.18 if burst.impact else 0.26)
+		burst.age += dt / (0.18 if burst.impact_scale > 0 else 0.26)
 		if burst.age >= 1:
 			bursts.remove_at(i)
 	queue_redraw()
@@ -44,11 +44,12 @@ func _draw() -> void:
 			var side := burst.direction if burst.direction else (1 if i % 2 else -1)
 			var delta := Vector2(side * (12 + i * 17 % 39), -(4 + i * 7 % 16))
 			var color := burst.color.lerp(Color.WHITE, 0.52)
-			if burst.impact:
+			if burst.impact_scale > 0:
 				delta = Vector2.from_angle(i * 2.4) * (19 + i * 29 % 35)
-				delta.x += side * 18
+				delta.x = side * (delta.x + 24)
+				delta *= burst.impact_scale
 				var tip := burst.origin + delta * (0.18 + spread)
-				draw_line(tip, tip - delta * 0.36 * (1 - t), Color(color, 1 - t), 2)
+				draw_line(tip, tip - delta * 0.36 * (1 - t), Color(color, 1 - t), 1 + burst.impact_scale)
 			else:
 				var point := burst.origin + delta * spread
 				point.y += t * t * 5

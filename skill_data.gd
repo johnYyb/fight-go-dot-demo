@@ -20,6 +20,11 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export_range(0, 1) var contact := 0.4
 @export_range(0, 1) var active_end := 0.7
 @export_range(0, 1) var cancel_from := 0.7
+## -1 沿用通用取消点。闪避默认可立即打断非大招。
+@export_range(-1, 1, 0.01) var move_cancel_from := -1.0
+@export_range(-1, 1, 0.01) var jump_cancel_from := -1.0
+@export_range(-1, 1, 0.01) var guard_cancel_from := -1.0
+@export_range(-1, 1, 0.01) var dodge_cancel_from := -1.0
 @export var ratio := 1.0
 @export var reach := 76.0
 @export var distance := 13.0
@@ -45,6 +50,20 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export var follow_up: StringName
 @export var follow_open := 0.35
 @export var follow_close := 1.0
+
+func cancel_point(command: StringName, ultimate: bool) -> float:
+	match command:
+		&"move":
+			return move_cancel_from if move_cancel_from >= 0 else cancel_from
+		&"jump":
+			return jump_cancel_from if jump_cancel_from >= 0 else cancel_from
+		&"guard":
+			return guard_cancel_from if guard_cancel_from >= 0 else cancel_from
+		&"dodge":
+			if dodge_cancel_from >= 0:
+				return dodge_cancel_from
+			return cancel_from if ultimate else 0.0
+	return cancel_from
 
 func valid_timeline(has_disc: bool) -> bool:
 	var disc_count := 0

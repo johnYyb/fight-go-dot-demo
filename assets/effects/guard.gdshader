@@ -46,5 +46,5 @@ void fragment() {
 	shine = max(shine * (1.0 - bezel), max(band(diamond - 6.7, 0.65), 1.0 - smoothstep(1.8, 2.8, diamond)));
 	float star = max(0.0, 1.0 - gem.x * gem.y * 0.8) * (1.0 - smoothstep(2.0, 14.0, length(gem)));
 	shine = max(shine, star * (0.45 + pulse * 0.4 + flare));
-	COLOR = vec4(mix(color, core, min(1.0, shine)), min(1.0, max(max(alpha, bezel), shine)));
+	COLOR = vec4(mix(color, core, min(1.0, shine)), min(1.0, max(max(alpha * 0.65, bezel), shine)));
 }

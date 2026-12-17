@@ -60,10 +60,8 @@ func _button(parent: Control, box: Rect2, title: String, tint := GOLD) -> Button
 
 func _ready() -> void:
 	add_child(audio)
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"])
 	theme = Theme.new()
-	theme.default_font = font
+	theme.default_font = preload("res://assets/fonts/ui.tres")
 	theme.default_font_size = 12
 	var bg := TextureRect.new()
 	bg.texture = preload("res://assets/maps/courtyard.png")

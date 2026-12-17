@@ -4,10 +4,12 @@ signal command(key: StringName)
 signal switch_requested
 signal back_requested
 signal guard_released
+signal jump_released
 
 const Hero = preload("res://hero_data.gd")
 const Fighter = preload("res://fighter.gd")
 const Chain = preload("res://hit_chain.gd")
+const UI_FONT = preload("res://assets/fonts/ui.tres")
 var left: Button
 var right: Button
 var counter: Button
@@ -16,7 +18,6 @@ var rage: ColorRect
 var status: Label
 var damage: Label
 var buttons: Dictionary[StringName, Button] = {}
-var font := SystemFont.new()
 var portrait := Sprite2D.new()
 var selector: Button
 const SLOTS: Array[StringName] = [&"dodge", &"skill_one", &"skill_two", &"ultimate", &"attack"]
@@ -55,7 +56,7 @@ func _label(pos: Vector2, text: String) -> Label:
 	var label := Label.new()
 	label.position = pos
 	label.text = text
-	label.add_theme_font_override("font", font)
+	label.add_theme_font_override("font", UI_FONT)
 	label.add_theme_font_size_override("font_size", 12)
 	label.add_theme_constant_override("outline_size", 3)
 	add_child(label)
@@ -67,14 +68,13 @@ func _button(box: Rect2, text: String) -> Button:
 	button.size = box.size
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_override("font", font)
+	button.add_theme_font_override("font", UI_FONT)
 	button.add_theme_font_size_override("font_size", 12)
 	button.add_theme_color_override("font_color", Color("ffe5a1"))
 	add_child(button)
 	return button
 
 func _ready() -> void:
-	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"])
 	_rect(Rect2(8, 8, 210, 48), Color("101831e6"))
 	selector = _button(Rect2(224, 12, 128, 32), "")
 	selector.pressed.connect(switch_requested.emit)
@@ -104,15 +104,17 @@ func _ready() -> void:
 	_rect(Rect2(0, 294, 640, 66), Color("0b1127df"))
 	left = _button(Rect2(12, 303, 54, 47), key_label(&"move_left") + "  ◀")
 	right = _button(Rect2(72, 303, 54, 47), "▶  " + key_label(&"move_right"))
-	left.tooltip_text = "按住走，双击按住跑"
+	left.tooltip_text = "默认跑步，按住 %s 走路" % key_label(&"walk")
 	right.tooltip_text = left.tooltip_text
 	var jump := _button(Rect2(133, 297, 135, 28), key_label(&"jump") + "  跳跃")
+	jump.tooltip_text = "轻点小跳，按住高跳"
 	jump.button_down.connect(command.emit.bind(&"jump"))
+	jump.button_up.connect(jump_released.emit)
 	guard_button = _button(Rect2(133, 327, 135, 28), key_label(&"guard") + "  防御 / 防反")
 	guard_button.button_down.connect(command.emit.bind(&"guard"))
 	guard_button.button_up.connect(guard_released.emit)
 	# 暂停期间也要收到松开事件，否则方向或防御会卡在按下状态。
-	for held in [left, right, guard_button]:
+	for held in [left, right, jump, guard_button]:
 		held.process_mode = Node.PROCESS_MODE_ALWAYS
 	for action: StringName in SLOTS:
 		var x := 278 + slots.size() * 71

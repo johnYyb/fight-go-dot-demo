@@ -135,6 +135,7 @@ func locomotion(dt: float, travel: float, altitude: float) -> void:
 func advance(dt: float, speed: float) -> void:
 	elbow.rotation = 0
 	wrist.rotation = 0
+	far_arm.scale.y = 1
 	skirt.scale.y = 1
 	clock += dt
 	phase = fposmod(phase + dt * speed / STRIDE, 1)
@@ -174,6 +175,14 @@ func _swing(key: StringName, t: float, contact: float) -> float:
 	skirt.rotation += 0.1 * weight
 	return absf(weight)
 
+func defense_duration(key: StringName) -> float:
+	match key:
+		&"guard_start": return 0.12
+		&"guard": return 1.4
+		&"guard_hit": return 0.19
+		&"parry": return 0.17
+	return 0.0
+
 func combat(dt: float, key: StringName, t: float, elapsed: float, altitude: float, contact: float) -> void:
 	advance(dt, 0)
 	var air := smoothstep(0, 40, altitude)
@@ -184,6 +193,23 @@ func combat(dt: float, key: StringName, t: float, elapsed: float, altitude: floa
 	var crouch := 0.37 * landing
 	var spread := 0.0
 	match key:
+		&"guard_start", &"guard", &"guard_hit", &"parry":
+			var brace := smoothstep(-0.2, 0.92, t) if key == &"guard_start" else 1.0
+			var pulse := 1.0 - smoothstep(0.16, 1, t)
+			var recoil := pulse if key == &"guard_hit" else 0.0
+			var repel := pulse if key == &"parry" else 0.0
+			spread = brace * 0.67
+			crouch = brace * 0.34 + recoil * 0.25
+			spine.rotation += 0.13 * brace - 0.32 * recoil + 0.30 * repel
+			arm.rotation = lerpf(arm.rotation, -0.90 - repel * 0.52, brace)
+			elbow.rotation = (-1.19 + repel * 0.68) * brace
+			var aim := -0.75 - recoil * 0.34 + repel * 0.61
+			wrist.rotation = (aim - 2.19 - spine.rotation - arm.rotation - elbow.rotation) * brace
+			var grip := arm.transform * elbow.transform * wrist.transform * Vector2(20, 24)
+			var reach := grip - far_arm.position
+			far_arm.scale.y = lerpf(1.0, reach.length() / 310.0, brace)
+			far_arm.rotation = lerp_angle(far_arm.rotation, reach.angle() - Vector2(40, 310 * far_arm.scale.y).angle(), brace)
+			hair.rotation += brace * 0.14 + 0.45 * (repel + recoil)
 		&"jump":
 			spine.rotation += air * 0.24
 			arm.rotation += air * 0.49

@@ -91,7 +91,11 @@ var height := 0.0
 var start_height := 0.0
 var debug_invincible := false
 var lift_speed := 0.0
+var air_slow_left := 0.0
+var move_direction := 0
+var jump_held := false
 var stride := 0.0
+var glide := 0.0
 @onready var trail: Node2D = $Trail
 @onready var guard_fx: ColorRect = $Guard
 @onready var guard_material: ShaderMaterial = guard_fx.material
@@ -149,6 +153,9 @@ func select_hero(hero: Hero) -> void:
 	rage = 0
 	height = 0
 	lift_speed = 0
+	air_slow_left = 0
+	move_direction = 0
+	jump_held = false
 	speed_x = 0
 	trail.queue_redraw()
 	seal.hide()
@@ -199,19 +206,27 @@ func _clear_intro() -> void:
 func _reset_action_pose() -> void:
 	disc.hide()
 	seal.hide()
+	move_direction = 0
+	visual.weight_shift = Vector2.ZERO
+	if state not in [State.MOVE, State.COMBO]:
+		air_slow_left = 0
 	visual.reset_pose(height)
 	trail.queue_redraw()
 
 func _enter_action(key: StringName) -> void:
 	_clear_intro()
-	speed_x = 0
 	last_echo = 0
 	elapsed = 0.0
 	hits = 0
 	launched = 0
 	struck.clear()
 	timeline.reset(skills[key])
+	if state == State.COMBO and counter_left <= 0 and not timeline.controls_movement and speed_x * facing > 0:
+		speed_x *= data.attack_inertia
+	else:
+		speed_x = 0
 	stride = 0
+	glide = 0
 	start_x = position.x
 	start_height = height
 	visual.action(key, 0, 0, facing, height)
@@ -226,6 +241,9 @@ func can_cancel() -> bool:
 
 func release_guard() -> void:
 	machine.release_guard()
+
+func release_jump() -> void:
+	jump_held = false
 
 func request(key: StringName, direction: int) -> void:
 	machine.request(key, direction)
@@ -250,8 +268,11 @@ func _draw_immunity() -> void:
 		draw_rect(Rect2(point, Vector2(2, 3)), Color(1, 0.9, 0.48, alpha))
 
 func _sync_guard_fx() -> void:
-	if not guarding:
+	if guarding:
+		visual.start_defense(&"guard_start", facing, true)
+	else:
 		chain_hits = 0
+		visual.locomotion(0, facing, 0, 0, height, lift_speed)
 	guard_fx.visible = guarding
 	guard_age = 0.0
 	guard_fx.scale.x = facing
@@ -281,6 +302,7 @@ func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectD
 		_move_to(position.x + push * 0.4)
 		damaged.emit(chip, true)
 		if hp > 0 and guard > 0:
+			visual.start_defense(&"guard_hit", facing, true)
 			return true
 		_hurt()
 		return true
@@ -313,6 +335,7 @@ func _perfect_parry(source: Node2D) -> void:
 	rage = mini(100, rage + data.parry_rage)
 	if not more_hits and source != null and source.has_method(&"stagger"):
 		source.stagger(data.parry_stun)
+	visual.start_defense(&"parry", facing, guarding)
 	parried.emit()
 	if settings.auto:
 		machine.execute(&"attack", facing)
@@ -354,14 +377,19 @@ func _opponents() -> Array[Hurtbox]:
 func _gap(box: Hurtbox) -> float:
 	return (box.global_position.x - global_position.x) * facing
 
-## 前方最近目标的中心距离，没有目标时返回 INF。
-func _front_gap(from_x: float) -> float:
+func _front_target(from_x: float) -> Hurtbox:
+	var target: Hurtbox
 	var nearest := INF
 	for box in _opponents():
 		var gap := (box.global_position.x - from_x) * facing
-		if gap >= 0:
-			nearest = minf(nearest, gap)
-	return nearest
+		if gap >= 0 and gap < nearest:
+			nearest = gap
+			target = box
+	return target
+
+func _front_gap(from_x: float) -> float:
+	var target := _front_target(from_x)
+	return absf(target.global_position.x - from_x) if target else INF
 
 func _deal(box: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter: bool) -> bool:
 	if not is_instance_valid(box.receiver) or not box.receiver.take_hit(damage, push, self, effect):
@@ -388,6 +416,8 @@ func _strike(box: Hurtbox, skill: Skill, event: SkillEvent = null) -> void:
 		push = effect.knockback
 	var ultimate := machine.skill_slot == data.ultimate
 	if _deal(box, _damage(skill, event), push * facing, effect, ultimate, countering):
+		if state == State.COMBO and not countering and height > 0 and hits == 0:
+			air_slow_left = data.air_hit_slow
 		hits += 1
 		if not ultimate:
 			rage = mini(100, rage + 12)
@@ -473,7 +503,7 @@ func _tick_defense(dt: float) -> void:
 		if guard >= data.guard_max * 0.2:
 			guard_broken = false
 
-func tick(dt: float, direction: int, running := false) -> void:
+func tick(dt: float, direction: int, running := true) -> void:
 	if get_tree().paused:
 		return
 	machine.process_commands(dt, direction)
@@ -497,15 +527,26 @@ func tick(dt: float, direction: int, running := false) -> void:
 	elif airborne_skill and airborne_skill.hover:
 		lift_speed = 0
 	elif state != State.DODGE and (height > 0 or lift_speed > 0):
-		lift_speed -= data.gravity * dt
+		if not jump_held and lift_speed > 0:
+			lift_speed = minf(lift_speed, data.jump_speed * data.jump_cut_ratio)
+		lift_speed -= data.gravity * (data.fall_gravity_scale if lift_speed <= 0 else 1.0) * dt
 		if lift_speed < 0 and state == State.COMBO:
 			lift_speed = maxf(lift_speed, -data.air_attack_fall_speed)
-		height = maxf(0, height + lift_speed * dt)
+		# 只缩短命中后向下移动的距离，不重置重力或提供二次起跳。
+		var fall_dt := dt - minf(dt, air_slow_left) * 0.75 if lift_speed < 0 else dt
+		height = maxf(0, height + lift_speed * fall_dt)
 		if height == 0:
 			lift_speed = 0
-	if previous_height > 0 and height == 0:
-		kicked_dust.emit(position, 0)
+	air_slow_left = maxf(0, air_slow_left - dt)
 	hurtbox.position.y = -height
+	if previous_height > 0 and height == 0:
+		air_slow_left = 0
+		kicked_dust.emit(position, 0)
+		machine.on_landed()
+		if get_tree().paused:
+			return
+		if state == State.MOVE and lift_speed == 0:
+			visual.plant_feet(0)
 	machine.advance(dt, direction, running)
 
 func _tick_action(dt: float, direction: int) -> void:
@@ -519,7 +560,7 @@ func _tick_action(dt: float, direction: int) -> void:
 		_echo()
 	match state:
 		State.COMBO:
-			_tick_combo(skill, dt, t)
+			_tick_combo(skill, dt, t, direction)
 			if not skill.timeline.is_empty():
 				offset = timeline.advance(self, skill, previous, t, direction)
 			offset.x += facing * skill.windup_pixels * _combo_pose(t, skill.contact)
@@ -536,7 +577,8 @@ func _combo_pose(t: float, contact: float) -> float:
 	if t >= contact:
 		return 0.6 * (1 - smoothstep(0, 0.2, t - contact))
 	var pull := contact * 0.6
-	return -smoothstep(0, pull, t) + 1.6 * smoothstep(pull, contact, t)
+	var depth := 0.6 if combo > 0 and not countering and start_height == 0 else 1.0
+	return -depth * smoothstep(0, pull, t) + (depth + 0.6) * smoothstep(pull, contact, t)
 
 func _echo() -> void:
 	if elapsed - last_echo < 0.045:
@@ -548,31 +590,80 @@ func _tick_move(dt: float, direction: int, running: bool) -> void:
 	var previous_x := position.x
 	var pace := 1.0 if running else data.walk_ratio
 	var rate := data.acceleration if direction else data.braking
+	if height == 0 and move_direction != 0 and direction != move_direction and absf(speed_x) > data.speed * data.walk_ratio:
+		kicked_dust.emit(position, move_direction)
+		visual.plant_feet(move_direction, direction != 0)
+	move_direction = direction if height == 0 else 0
 	if direction * speed_x < 0:
-		if height == 0 and absf(speed_x) > data.speed * data.walk_ratio:
-			kicked_dust.emit(position, -direction)
 		rate *= data.turn_boost
 	speed_x = move_toward(speed_x, direction * data.speed * pace, dt * rate)
-	if direction != 0 and (not visual.rig or direction * speed_x >= 0):
+	if direction != 0:
 		facing = direction
 	_move_to(position.x + speed_x * dt)
+	if direction == 0 and height == 0 and visual.advance_defense(dt, facing, guarding):
+		return
 	visual.locomotion(dt, facing, pace if direction else 0.0, absf(position.x - previous_x), height, lift_speed)
+	visual.settle(dt)
 
-func _tick_combo(skill: Skill, dt: float, t: float) -> void:
+func _combo_area(skill: Skill, shape: AttackBox) -> Rect2:
+	var origin := hurtbox.global_position
+	if shape:
+		return shape.bounds(origin, facing)
+	return Rect2(origin + Vector2(0, -78), Vector2(facing * skill.reach, 68)).abs()
+
+func _assist_step(skill: Skill, target: Hurtbox, limit: float) -> float:
+	var shape := skill.attack_box
+	if not skill.timeline.is_empty():
+		var first := skill.timeline[0]
+		if first.kind != SkillEvent.Kind.MELEE or (first.start >= 0 and not is_equal_approx(first.start, skill.contact)):
+			return 0
+		if first.attack_box:
+			shape = first.attack_box
+	var area := _combo_area(skill, shape)
+	var box := target.rect()
+	var center := area.get_center()
+	var reach := area.size.x * 0.5
+	var circle := shape != null and shape.shape == AttackBox.Shape.CIRCLE
+	if circle:
+		var dy := center.y - clampf(center.y, box.position.y, box.end.y)
+		if absf(dy) > reach:
+			return 0
+		reach = sqrt(reach * reach - dy * dy)
+	elif area.end.y <= box.position.y or box.end.y <= area.position.y:
+		return 0
+	# 只补足实际判定框之间的空隙。矩形边缘刚好相接不算命中。
+	var gap := (box.get_center().x - center.x) * facing - box.size.x * 0.5 - reach - stride - glide
+	if circle:
+		return gap if gap > 0 and gap <= limit else 0.0
+	if gap < 0 or gap >= limit:
+		return 0
+	return minf(gap + 1, limit)
+
+func _tick_combo(skill: Skill, dt: float, t: float, direction: int) -> void:
 	trail.queue_redraw()
 	if timeline.controls_movement:
 		return
 	var contact := skill.contact
 	if elapsed <= dt:
 		stride = skill.distance
-		var room := _front_gap(start_x)
-		if room < INF:
-			stride = minf(stride, maxf(0, room - 18))
+		glide = absf(speed_x) * skill.duration * contact * 0.5
+		var target := _front_target(global_position.x)
+		if target:
+			var room := maxf(0, _gap(target) - 18)
+			stride = minf(stride, room)
+			glide = minf(glide, maxf(0, room - stride))
+			var limit := minf(data.attack_assist, room - stride - glide)
+			var advancing := direction == facing or (combo > 0 and direction == 0)
+			if limit > 0 and advancing and start_height == 0 and height == 0 and not countering and contact > 0 and skill.distance >= 0:
+				stride += _assist_step(skill, target, limit)
 		if countering and is_instance_valid(parry_source):
 			var gap := (parry_source.global_position.x - global_position.x) * facing
 			stride = clampf(gap - 32, 0, 124)
 	var progress := smoothstep(0.12 if contact > 0.12 else 0.0, contact, t) if contact > 0 else 1.0
-	_move_to(start_x + facing * stride * progress)
+	# 起手惯性匀减速至命中点，补步随原有步幅推进。
+	var remaining := maxf(0, 1 - t / contact) if contact > 0 else 0.0
+	speed_x = facing * 2 * glide * remaining / (skill.duration * contact) if contact > 0 else 0.0
+	_move_to(start_x + facing * (stride * progress + glide * (1 - remaining * remaining)))
 	if not skill.timeline.is_empty():
 		return
 	var finisher := combo == data.combo.size() - 1
@@ -584,10 +675,8 @@ func _tick_combo(skill: Skill, dt: float, t: float) -> void:
 			fade.tween_property(streak, "modulate:a", 0.0, 0.17)
 			fade.tween_callback(streak.queue_free)
 	if t >= contact and t - dt / skill.duration < skill.active_end:
-		var blade := Rect2(global_position.x, global_position.y - height - 78, facing * skill.reach, 68).abs()
+		var blade := _combo_area(skill, skill.attack_box)
 		var circle := skill.attack_box != null and skill.attack_box.shape == AttackBox.Shape.CIRCLE
-		if skill.attack_box:
-			blade = skill.attack_box.bounds(hurtbox.global_position, facing)
 		attack_region.emit(blade, circle)
 		for box in _opponents():
 			var area := box.rect()

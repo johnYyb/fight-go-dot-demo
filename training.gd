@@ -18,7 +18,6 @@ const Sparks = preload("res://parry_sparks.gd")
 var sparks := Sparks.new()
 var motion_fx := preload("res://motion_fx.gd").new()
 var slow_left := 0.0
-const DOUBLE_TAP_TIME := 0.25
 const MOVE_ACTIONS := {&"move_left": -1, &"move_right": 1}
 ## 英雄可移动的左右边界，以及死亡后的复活位置。
 @export var arena_bounds := Vector2(44, 596)
@@ -41,6 +40,7 @@ var freeze := 0.0
 var total := 0
 var shake_left := 0.0
 var shake_strength := 0.0
+var shake_direction := 0
 var zoom_peak := 0.0
 var zoom_start := 0.0
 var zoom_age := 0.0
@@ -50,9 +50,7 @@ var debug_panel: DebugPanel
 var played_hit := false
 var clock := 0.0
 var held_directions: Dictionary[int, int] = {}
-var last_tap := 0
-var tap_left := 0.0
-var run_direction := 0
+var walking := false
 
 ## 暂停（大招特写）期间仍接收方向键，保证按住的方向在恢复后依然有效。
 class MoveListener extends Node:
@@ -79,6 +77,7 @@ func _ready() -> void:
 	hero.bounds = arena_bounds
 	hud.command.connect(_command)
 	hud.guard_released.connect(_release_guard)
+	hud.jump_released.connect(hero.release_jump)
 	hud.left.button_down.connect(_move_input.bind(-1, -1, true))
 	hud.left.button_up.connect(_move_input.bind(-1, -1, false))
 	hud.right.button_down.connect(_move_input.bind(1, 1, true))
@@ -133,22 +132,10 @@ func _direction() -> int:
 	return int(directions.has(1)) - int(directions.has(-1))
 
 func _move_input(source: int, direction: int, pressed: bool) -> void:
-	if not pressed:
-		held_directions.erase(source)
-		if _direction() != run_direction:
-			run_direction = 0
-		return
-	var already_held := held_directions.values().has(direction)
-	held_directions[source] = direction
-	if already_held:
-		return
-	if last_tap == direction and tap_left > 0:
-		run_direction = direction
-		last_tap = 0
+	if pressed:
+		held_directions[source] = direction
 	else:
-		run_direction = 0
-		last_tap = direction
-		tap_left = DOUBLE_TAP_TIME
+		held_directions.erase(source)
 
 func _source(event: InputEvent) -> int:
 	if event is InputEventKey:
@@ -159,6 +146,12 @@ func _source(event: InputEvent) -> int:
 
 func _move_event(event: InputEvent) -> void:
 	if event.is_echo():
+		return
+	if event.is_action(&"walk"):
+		walking = event.is_pressed()
+		return
+	if event.is_action_released(&"jump"):
+		hero.release_jump()
 		return
 	if event.is_action_released(&"guard"):
 		_release_guard()
@@ -171,10 +164,10 @@ func _move_event(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		held_directions.clear()
+		walking = false
 		if is_node_ready():
 			_release_guard()
-		last_tap = 0
-		run_direction = 0
+			hero.release_jump()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
@@ -202,13 +195,15 @@ func _back() -> void:
 	else:
 		back_requested.emit()
 
-func _freeze(seconds: float, strength: float, duration: float) -> void:
+func _freeze(seconds: float, strength: float, duration: float, direction := 0) -> void:
 	freeze = maxf(freeze, seconds)
 	hero.hitstop = freeze > 0.000001
 	if duration > 0 and strength > 0:
 		shake_left = maxf(shake_left, duration)
+		if strength >= shake_strength:
+			shake_direction = direction
 		shake_strength = maxf(shake_strength, strength)
-		camera.offset = Vector2(shake_strength, shake_strength * 0.5)
+		camera.offset = Vector2(shake_direction if shake_direction else 1, 0.5) * shake_strength
 
 func _dust(point: Vector2, direction: int) -> void:
 	motion_fx.emit(point, direction, hero.data.accent)
@@ -254,8 +249,6 @@ func _switch_character() -> void:
 	select_hero((selected + 1) % Roster.heroes.size())
 
 func select_hero(index: int) -> void:
-	last_tap = 0
-	run_direction = 0
 	selected = index
 	hero.select_hero(Roster.heroes[index])
 	hero.bounds = arena_bounds
@@ -276,6 +269,7 @@ func select_hero(index: int) -> void:
 	freeze = 0
 	shake_left = 0
 	shake_strength = 0
+	shake_direction = 0
 	camera.offset = Vector2.ZERO
 	zoom_peak = 0
 	camera.zoom = Vector2.ONE
@@ -300,15 +294,19 @@ func _physics_process(dt: float) -> void:
 		if zoom_age >= 0.24:
 			zoom_peak = 0
 	if shake_left > 0:
+		if shake_direction:
+			shake_strength *= maxf(0, 1 - dt / shake_left)
 		shake_left = maxf(0, shake_left - dt)
 		if shake_left <= 0.000001:
 			shake_left = 0
 			shake_strength = 0
 			camera.offset = Vector2.ZERO
+		elif shake_direction:
+			shake_direction = -shake_direction
+			camera.offset = Vector2(shake_direction * shake_strength, -camera.offset.y * 0.5)
 		else:
 			camera.offset = Vector2(-camera.offset.x, randf_range(-shake_strength, shake_strength))
 	clock += dt
-	tap_left = maxf(0, tap_left - dt)
 	if freeze > 0.000001:
 		freeze = maxf(0, freeze - dt)
 		if freeze <= 0.000001:
@@ -334,7 +332,7 @@ func _physics_process(dt: float) -> void:
 	if freeze > 0:
 		return
 	var direction := _direction()
-	hero.tick(dt, direction, direction != 0 and direction == run_direction)
+	hero.tick(dt, direction, not walking)
 	if debug_panel:
 		debug_panel.apply_options()
 	for target in dummies:
@@ -361,14 +359,18 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultima
 		zoom_start = camera.zoom.x - 1
 		zoom_peak = zoom * 0.01
 		zoom_age = 0
+	var direction := signi(push) if push else int(signf(target.global_position.x - hero.global_position.x))
 	if not effect or effect.burst_size > 0:
-		motion_fx.emit(to_local(target.rect().get_center()), signi(push), hero.data.accent, true)
+		var point := to_local(target.rect().get_center())
+		point.x -= direction * target.size.x * 0.25
+		var scale_factor := clampf(effect.burst_size / 60.0, 0.6, 1.4) if effect else 1.0
+		motion_fx.emit(point, direction, hero.data.accent, scale_factor)
+		if effect:
+			FX.burst(self, point, Vector2.ONE * effect.burst_size, 0)
 	if effect:
-		_freeze(effect.hitstop, effect.shake_strength, effect.shake_duration)
-		if effect.burst_size > 0:
-			FX.burst(self, to_local(target.rect().get_center()), Vector2.ONE * effect.burst_size, 0)
+		_freeze(effect.hitstop, effect.shake_strength, effect.shake_duration, direction)
 	else:
-		_freeze(HITSTOP, 3 if heavy else 2, HITSTOP)
+		_freeze(HITSTOP, 3 if heavy else 2, HITSTOP, direction)
 	if not played_hit:
 		audio.play(effect.hit_sound if effect and effect.hit_sound else (Audio.HEAVY if heavy else Audio.HIT))
 		played_hit = true

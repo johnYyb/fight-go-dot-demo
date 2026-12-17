@@ -1,4 +1,12 @@
-[gd_resource type="Resource" load_steps=54 format=3]
+[gd_resource type="Resource" load_steps=64 format=3]
+
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/guard_start.png" id="guard_start"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/guard.png" id="guard"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/guard_hit.png" id="guard_hit"]
+[ext_resource type="Texture2D" path="res://heroes/knight/assets/parry.png" id="parry"]
+
+[ext_resource type="Resource" path="res://assets/effects/light.tres" id="light_fx"]
+[ext_resource type="Resource" path="res://assets/effects/finisher.tres" id="finish_fx"]
 
 [ext_resource type="Script" path="res://attack_box.gd" id="box"]
 
@@ -29,6 +37,27 @@
 [ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_shield.png" id="21_nb080"]
 [ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_spin.png" id="22_eh1t2"]
 [ext_resource type="Texture2D" path="res://heroes/knight/assets/knight_icon_attack.png" id="23_55pjc"]
+
+[sub_resource type="Resource" id="GuardStart"]
+script = ExtResource("animation")
+texture = ExtResource("guard_start")
+columns = 4
+
+[sub_resource type="Resource" id="Guard"]
+script = ExtResource("animation")
+texture = ExtResource("guard")
+columns = 8
+loop = true
+
+[sub_resource type="Resource" id="GuardHit"]
+script = ExtResource("animation")
+texture = ExtResource("guard_hit")
+columns = 6
+
+[sub_resource type="Resource" id="Parry"]
+script = ExtResource("animation")
+texture = ExtResource("parry")
+columns = 6
 
 [sub_resource type="Resource" id="IdleClip"]
 script = ExtResource("animation")
@@ -97,18 +126,33 @@ size = Vector2(76, 68)
 [sub_resource type="Resource" id="Resource_rrtgd"]
 script = ExtResource("18_yu8tg")
 attack_box = SubResource("FirstCut")
+duration = 0.25
+contact = 0.33
+active_end = 0.54
+move_cancel_from = 0.54
+jump_cancel_from = 0.5
+guard_cancel_from = 0.4
+hit_effect = ExtResource("light_fx")
 trail = 3
 
 [sub_resource type="Resource" id="Resource_3jqw7"]
 script = ExtResource("18_yu8tg")
 trail = 2
-duration = 0.36
+duration = 0.29
+contact = 0.33
+active_end = 0.56
+move_cancel_from = 0.56
+jump_cancel_from = 0.5
+guard_cancel_from = 0.4
+hit_effect = ExtResource("light_fx")
 ratio = 1.2
 reach = 72.0
 
 [sub_resource type="Resource" id="Resource_xx5la"]
 script = ExtResource("18_yu8tg")
-duration = 0.46
+duration = 0.4
+guard_cancel_from = 0.55
+hit_effect = ExtResource("finish_fx")
 ratio = 1.6
 reach = 82.0
 distance = 34.0
@@ -210,6 +254,11 @@ icon = ExtResource("23_55pjc")
 script = ExtResource("6_40iyc")
 id = "knight"
 title = "黄金骑士"
+attack_inertia = 0.45
+attack_assist = 8.0
+braking = 7800.0
+turn_boost = 4.0
+fall_gravity_scale = 1.45
 portrait = ExtResource("5_xniea")
 categories = Array[ExtResource("1_ly6e3")]([ExtResource("2_186rn"), ExtResource("3_0droe")])
 animations = Dictionary[StringName, ExtResource("animation")]({
@@ -220,6 +269,10 @@ animations = Dictionary[StringName, ExtResource("animation")]({
 &"dodge": SubResource("DodgeClip"),
 &"hurt": SubResource("HurtClip"),
 &"idle": SubResource("IdleClip"),
+&"guard_start": SubResource("GuardStart"),
+&"guard": SubResource("Guard"),
+&"guard_hit": SubResource("GuardHit"),
+&"parry": SubResource("Parry"),
 &"run": SubResource("RunClip"),
 &"shield": SubResource("ShieldClip"),
 &"spin": SubResource("SpinClip"),

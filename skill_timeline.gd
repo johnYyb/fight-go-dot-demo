@@ -124,10 +124,10 @@ func _hit_region(actor: FighterController, skill: Skill, event: Event, targets: 
 	var origin := actor.hurtbox.global_position
 	var basic := actor.state == FighterController.State.COMBO and event.kind == Event.Kind.MELEE
 	var area := Rect2(origin + Vector2(-rear if actor.facing > 0 else -skill.reach, -85), Vector2(skill.reach + rear, 85))
-	if shape:
+	if basic:
+		area = actor._combo_area(skill, shape)
+	elif shape:
 		area = shape.bounds(origin, actor.facing)
-	elif basic:
-		area = Rect2(origin + Vector2(0, -78), Vector2(actor.facing * skill.reach, 68)).abs()
 	actor.attack_region.emit(area, circle)
 	for box in targets:
 		var id := box.get_instance_id()

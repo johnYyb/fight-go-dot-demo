@@ -35,16 +35,21 @@ heroes/flame/
 | `title`、`portrait`、`accent` | 显示名、必填头像纹理、主题色。头像不是技能特写立绘 |
 | `categories` | `HeroCategory` 资源数组，可以为空，不能包含空项 |
 | `max_hp`、`power` | 最大生命值和基础攻击力，默认 1000、100 |
-| `speed`、`walk_ratio` | 跑速和走速比例。默认 `180 × 0.5 = 90`，即走速 90、跑速 180 |
-| `jump_speed`、`gravity` | 跳跃初速度和重力，默认 420、1120 |
-| `acceleration`、`braking` | 起步加速度和松手急停的减速度，默认 3600、5400 |
-| `turn_boost` | 反向输入时的加速度倍率，范围 1–5，默认 2.5。设为 1 恢复原转向手感 |
+| `speed`、`walk_ratio` | 默认跑步，按住 `walk`（Shift）时走速为 `speed × walk_ratio`，松开恢复跑步 |
+| `jump_speed`、`gravity` | 跳跃初速度和上升重力，默认 420、1120 |
+| `fall_gravity_scale` | 下落重力倍率，范围 1–3，默认 1.55。设为 1 时上下重力相同 |
+| `jump_cut_ratio` | 上升途中松开跳跃键时，剩余向上速度最多为 `jump_speed × jump_cut_ratio`，默认 0.55，设为 1 关闭短跳 |
+| `attack_inertia` | 普攻继承的同向速度比例，范围 0–1，默认 0.55，命中点前减至零。额外位移受目标间距限制，反击和带 `DASH`、`STEER` 的动作不叠加惯性 |
+| `attack_assist` | 地面普攻额外补步上限，0–16 逻辑像素，默认 0（关闭）。骑士 8、剑士 9、流岚 10、霜影 12。按住前进方向或无方向接段时，若正常步幅和惯性仍差一点够到前方最近目标，才在起手期间补步。不会转向、扩大攻击框或追踪目标。反击、空中普攻、时间轴控制位移的招式不补步；多段普攻要求首个事件是与 `contact` 同步的 `MELEE` |
+| `acceleration`、`braking` | 起步加速度和松手急停的减速度，默认 3600、5400。四位现有英雄的 `braking` 为 7800–9600，满速松手后在两个物理帧内停下（60 Hz） |
+| `turn_boost` | 反向输入时的加速度倍率，范围 1–5，默认 2.5。四位现有英雄使用 4.0–4.2。急停、急转和落地的重心变化只影响外观，不改变受击框或增加动作锁定 |
 | `dodge_burst` | 闪避位移的前置程度，0 为原有平滑曲线，1 为起步最快，默认 0.65。不会改变总距离、时长和无敌判定 |
 | `dodge_roll` | 逐帧闪避是否附加旋转与缩放。默认关闭，适合自带冲刺动作的图集；骑士开启。骨骼英雄自行控制姿势 |
 | `air_attack_fall_speed` | 空中普攻时的最大下落速度，越小滞空越久，默认 145 |
+| `air_hit_slow` | 每段空中普攻首次命中后，向下位移暂时降至原来的 25%。默认 0.1 战斗秒，范围 0–0.2，0 关闭。顿帧不耗时，挥空、同段重复命中和反击不会触发或刷新。不会抬升角色或自动追人 |
 | `hurtbox_size` | 受击框宽高，以脚底为底边中心，默认 36×85 |
 | `sprite_offset` | 逐帧模式下精灵相对脚底的偏移，默认 `(0, -47)` |
-| `input_buffer` | 普通指令的预输入缓存时间，默认 0.15 秒。自由下落时提前按跳跃，窗口内落地即可接跳，不提供空中二段跳 |
+| `input_buffer` | 默认 0.15 秒。下落时可提前输入跳跃或仅限地面的技能，落地且允许取消时执行，保留输入方向。技能在按下和执行时都检查冷却及怒气，缓存不消耗资源。空中可用的技能和同键追击仍按原窗口处理。普攻非末段收招或移动取消后，在此时间内按 J 仍能接下一段。跳跃、闪避、防御、受击或其他技能会结束普攻接续 |
 | `petal_effects` | 普攻的花瓣与闪光特效，`THRUST` 刀光还会在出招时附加一道直线剑轨 |
 
 **新增分类**：在 [categories/](categories/) 下新建 `HeroCategory` 资源，设置 `group`（分组）、`title`（名称）、`order`（排序）和 `visible`（是否显示），再把该资源拖入英雄的 `categories`。同一分类应引用同一个资源。只创建分类文件、不关联英雄，不会生成筛选按钮。
@@ -93,7 +98,7 @@ heroes/flame/
 
 适合在 Godot 编辑器中用关键帧制作图集、部件或 `Skeleton2D` 骨骼动作。**切换模式不会自动转换旧素材**，无需引入 `AnimationTree`。
 
-正式示例：[流岚](heroes/liulan/hero.tres)。打开 [model.tscn](heroes/liulan/model.tscn)，选择 `AnimationPlayer` 即可编辑 [library.tres](heroes/liulan/library.tres) 的 13 个动作。模型使用[分层部件图集](heroes/liulan/assets/parts.png)，披风、头发、四肢和刀光分别打键。`windfall` 复用 `cleave` 动画，独立配置位移和伤害；`reversal` 通过三个近战事件实现一次反击三次命中。
+正式示例：[流岚](heroes/liulan/hero.tres)。打开 [model.tscn](heroes/liulan/model.tscn)，选择 `AnimationPlayer` 即可编辑 [library.tres](heroes/liulan/library.tres) 的 17 个动作。模型使用[分层部件图集](heroes/liulan/assets/parts.png)，披风、头发、四肢和刀光分别打键。`windfall` 复用 `cleave` 动画，独立配置位移和伤害；`reversal` 通过三个近战事件实现一次反击三次命中。
 
 1. 建一个 `Node2D` 场景，原点放在脚底，人物默认朝右。添加名为 `Body` 的 `Sprite2D`，再添加一个与它同级的 `AnimationPlayer`，播放器的根路径设为 `..`。
 2. 在动画面板中制作 `idle`、`run`、`hurt`、`death`、`dodge`、所有普攻段、技能及追击段、独立防反和 `CLIP` 引用的动作。`SkillData.animation` 可复用已有动作。`jump` 可选，缺少时空中播放 `run`。建议让 `idle` 和 `run` 循环。
@@ -131,8 +136,10 @@ heroes/flame/
 - `duration` 是动作总秒数，必须大于 0；`cooldown` 是技能冷却秒数。
 - `contact`、`active_end`、`cancel_from` 是**动作总时长的比例**，满足 `0 ≤ contact ≤ active_end ≤ cancel_from ≤ 1`。
 - 例如 `duration = 0.5`、`contact = 0.32`、`active_end = 0.76`、`cancel_from = 0.8`，表示 0.16 秒开始判定、0.38 秒结束判定、0.40 秒起允许取消后摇。
+- `move_cancel_from`、`jump_cancel_from`、`guard_cancel_from`、`dodge_cancel_from` 可分别指定移动、跳跃、防御、闪避的取消比例（0～1）。`-1` 继承 `cancel_from`，但非大招的闪避默认可立即打断。提前取消会跳过尚未触发的事件，多段攻击宜把移动取消点放在最后一次命中后。已排队的连击或预输入优先于持续按住的方向。
 - `ratio` 是伤害倍率，`reach` 是判定距离，`distance` 用于普攻前冲、闪避或飞盾距离，`push` 是普攻击退量。技能里的 `speed` 是弹道速度，不是英雄跑速。
-- 普攻的 `windup_pixels` 控制命中前的视觉回拉（0–16 像素，默认 5，设为 0 关闭）。三种动画模式共用，刀光和残影跟随 `contact`。不改变实际位移、命中框或取消窗口。
+- 地面非末段普攻实际命中后，下一次普攻可在 `active_end` 和移动取消点两者中较晚的时刻接上，不会晚于 `cancel_from`。挥空、反击和带时间轴的普攻仍使用原取消点。提前按 J 时会记住该次输入的方向，到接段时才转身。
+- 普攻的 `windup_pixels` 控制命中前的视觉回拉（0–16 像素，默认 5，设为 0 关闭）。地面普通连段从第二段起回拉为配置值的 60%，反击不变。三种动画模式共用，刀光和残影跟随 `contact`。不改变实际位移、命中框或取消窗口。
 - `trail` 是普攻刀光形状：`NONE`、`ARC`（弧形下劈）、`RISING`（上挑）、`FLAT`（横扫）、`THRUST`（直刺）。只对连段动作生效。
 - `invulnerable` 为真时，整个动作期间不受伤害。示例中闪避和两个大招都打开了它；普通技能默认关闭。
 - `screen_tint` 是动作期间的背景调色，默认白色表示不变，例如月雨使用暗紫色。
@@ -140,7 +147,7 @@ heroes/flame/
 
 ### 一次按键连续命中
 
-以[霜影](heroes/shade/hero.tres)的第二段普攻为例：`duration = 0.26`、`ratio = 0.9`，添加两个 `MELEE` 事件。第一个 `start = 0.30`、`end = 0.48`，第二个 `start = 0.55`、`end = 0.70`，各设 `damage_scale = 0.5`。攻击力 100 时，单个目标受到 45 + 45 伤害，连击数增加 2。第一击用 `knockback = 0` 避免提前击退，最后一击再推开敌人。
+以[霜影](heroes/shade/hero.tres)的第二段普攻为例：`duration = 0.23`、`ratio = 0.9`，添加两个 `MELEE` 事件。第一个 `start = 0.30`、`end = 0.48`，第二个 `start = 0.55`、`end = 0.70`，各设 `damage_scale = 0.5`。攻击力 100 时，单个目标受到 45 + 45 伤害，连击数增加 2。第一击用 `knockback = 0` 避免提前击退，最后一击再推开敌人。
 
 事件以动作时长的比例计时，与图集帧数无关。普通前冲和反击接近仍然有效；加入 `DASH` 或 `STEER` 后改由时间轴完全控制位移。闪避或受击中断时未触发的事件取消。普攻和反击不设置 `follow_up`，需要再次按 J 的普攻段放在 `combo` 中。
 - `loop_frame_seconds` 大于 0 时，等时长逐帧动作按指定的每帧秒数循环播放。若动画配置了 `frame_durations`，则优先使用动画自己的帧时长与 `loop`。
@@ -171,8 +178,10 @@ U、I、O 都能配置同键追击。每段都是 `skills` 字典中的一个 `S
 
 每个 `SkillData`（包括每段普攻）可设置 `attack_box` 和 `hit_effect`。伤害事件上的同名资源优先，按整个资源替换，不逐字段合并。飞出的弹道保留发射时的配置，不受后来切换动作影响。
 
+普攻可复用[快速斩击](assets/effects/quick.tres)、[轻击](assets/effects/light.tres)和[终结重击](assets/effects/finisher.tres)，在 60 Hz 物理更新下分别顿帧 1、2、4 帧。手动和自动反击仍使用原有反击反馈。
+
 - [AttackBox](attack_box.gd)：`shape` 选择矩形或圆形。`center` 相对脚底中心，正 X 向前、负 Y 向上，转身时自动镜像；弹道和飞盾以自身中心为原点。矩形填 `size`，圆形填 `radius`。例如骑士第一段普攻 `center = (38, -44)`、`size = (76, 68)`。不配置则使用原本的 `reach` 或弹体判定。不同时间段需要不同判定时，添加多个 `MELEE` 事件，各自独立计伤。
-- [HitEffectData](hit_effect_data.gd)：`hitstop` 为顿帧秒数；`shake_strength` 和 `shake_duration` 控制震屏幅度和时长；`hit_flash` 为目标闪白秒数；`burst_size` 为额外命中闪光大小；`hit_sound` 留空用共用音效。`knockback` 和 `hit_stun` 为击退距离和硬直秒数，`-1` 分别继承招式击退和目标默认值，`0` 表示关闭。
+- [HitEffectData](hit_effect_data.gd)：`hitstop` 为顿帧秒数；`shake_strength` 和 `shake_duration` 控制震屏幅度和时长，镜头先沿打击方向偏移，再衰减回正；`hit_flash` 为目标闪白秒数；`burst_size` 控制命中闪光大小和火花扩散范围；`hit_sound` 留空用共用音效。`knockback` 和 `hit_stun` 为击退距离和硬直秒数，`-1` 分别继承招式击退和目标默认值，`0` 表示关闭。
 - `knockup` 为击飞初速度，`slam` 把空中目标砸落，两者不可同时设置。浮空期间命中可以续浮空，落地后有倒地与起身保护。受击框跟随浮空高度。霸体生效时不被挑飞，首领可配置全程免疫。
 - `zoom_percent` 控制命中时的镜头推进百分比。默认负值按击退绝对值判断：达到 30 时推进 2.5%，否则不推进。0 关闭，正数最大 6%，反击配置为 4.5%。镜头在 0.24 秒内复位，多目标命中不叠加。
 
@@ -226,6 +235,14 @@ U、I、O 都能配置同键追击。每段都是 `skills` 字典中的一个 `S
 ## 6. 可选特写与防反
 
 **技能特写**：在对应 `SkillData.cutin` 新建 [CutinData](cutin_data.gd)。启用后必须指定 `portrait`，`title` 留空会使用技能名。`position` 以画面左上角为原点；`portrait_center`、`title_offset` 是内部偏移。可选 `SLIDE_FADE`、`FADE`、`ZOOM_FADE`。`duration` 控制特写时长，`pause_combat` 决定是否暂停战斗。留空或关闭 `enabled` 即不播放。
+
+**可选防御动画**：直接配置同名动作，无需创建 `SkillData`。按下防御播放 `guard_start`，随后循环 `guard`。普通格挡播放 `guard_hit` 后回到持防；破防或阵亡直接播放受伤或死亡。每次完美防反都从头播放 `parry`，包括连续防反的每一段。动画随战斗顿帧和慢放，不改变判定窗口，也不延迟反击。
+
+- `FRAMES`：在 `animations` 中添加图集，可用 `frame_durations` 指定每帧秒数。留空时持防每帧 0.16 秒，其余动作每帧 1/30 秒。
+- `LIBRARY`：添加同名原生片段，按片段长度采样。建议将 `guard` 设为循环，以便在编辑器预览。
+- `SKELETON`：重写 `defense_duration(key)` 返回动作秒数，并在 `combat` 中处理对应姿势。首次采样时 `dt` 为 0，未实现的动作返回时长 0。
+
+缺少片段时，仍在防御就优先使用 `guard`，否则回退到 `idle`。可以只配置持防姿势，或完全沿用待机动画。
 
 **防反配置**：
 

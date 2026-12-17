@@ -16,11 +16,16 @@ const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", 
 @export_group("属性")
 @export var max_hp := 1000
 @export var power := 100
-## 双击方向键后的跑速。
+## 默认跑速，按住行走键时乘以 walk_ratio。
 @export var speed := 180.0
 @export_range(0.1, 1.0, 0.05) var walk_ratio := 0.5
 @export var jump_speed := 420.0
 @export var gravity := 1120.0
+@export_range(1, 3, 0.05) var fall_gravity_scale := 1.55
+@export_range(0.1, 1, 0.05) var jump_cut_ratio := 0.55
+@export_range(0, 1, 0.05) var attack_inertia := 0.55
+## 地面普攻前进或接段时，最多额外补足的距离。0 关闭。
+@export_range(0, 16, 1) var attack_assist := 0.0
 @export var acceleration := 3600.0
 @export var braking := 5400.0
 @export_range(1.0, 5.0, 0.1) var turn_boost := 2.5
@@ -28,6 +33,8 @@ const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", 
 @export var dodge_roll := false
 ## 空中普攻时的最大下落速度，用于延长滞空。
 @export var air_attack_fall_speed := 145.0
+## 每段空中普攻首次命中后，减缓下落的战斗秒数。0 关闭。
+@export_range(0, 0.2, 0.01) var air_hit_slow := 0.1
 @export var hurtbox_size := Vector2(36, 85)
 @export_group("动画")
 ## FRAMES 读取图集，SKELETON 创建程序骨架，LIBRARY 采样原生动画库。
@@ -176,6 +183,10 @@ func valid() -> bool:
 		return _fail("动画模式无效或未绑定可实例化的 HeroRig 脚本")
 	if animation_mode == AnimationMode.LIBRARY and not _validate_library():
 		return false
+	if animation_mode == AnimationMode.FRAMES:
+		for key in [&"guard_start", &"guard", &"guard_hit", &"parry"]:
+			if (animations.has(key) or sheets.has(key) or frames.has(key)) and not _valid_clip(key):
+				return _fail("防御动画「%s」的图集或帧配置无效" % key)
 	if id.is_empty() or title.is_empty() or not portrait:
 		return _fail("id、title、portrait 均为必填")
 	if combo.is_empty():
@@ -186,6 +197,12 @@ func valid() -> bool:
 		return _fail("hurtbox_size 必须大于 0")
 	if not (turn_boost >= 1 and turn_boost <= 5 and dodge_burst >= 0 and dodge_burst <= 1):
 		return _fail("turn_boost 应为 1–5，dodge_burst 应为 0–1")
+	if not (1 <= fall_gravity_scale and fall_gravity_scale <= 3 and 0.1 <= jump_cut_ratio and jump_cut_ratio <= 1 and 0 <= attack_inertia and attack_inertia <= 1):
+		return _fail("下落重力倍率、短跳比例或普攻惯性超出范围")
+	if not (0 <= attack_assist and attack_assist <= 16):
+		return _fail("普攻补步距离应为 0–16 像素")
+	if not (0 <= air_hit_slow and air_hit_slow <= 0.2):
+		return _fail("空中命中减速时间应为 0–0.2 秒")
 	var slots := [skill_one, skill_two, ultimate]
 	var required: Array[StringName] = [&"idle", &"run", &"hurt", &"death", &"dodge"]
 	if counter_skill != &"":
@@ -230,7 +247,10 @@ func valid() -> bool:
 			return _fail("动作「%s」的攻击框或命中反馈无效" % key)
 		if (skill.hover and skill.dive) or ((skill.hover or skill.dive or skill.preserve_follow) and not skill.allow_air):
 			return _fail("动作「%s」的空中技能选项冲突" % key)
-		if skill.duration <= 0 or skill.contact > skill.active_end or skill.active_end > skill.cancel_from:
+		for point in [skill.move_cancel_from, skill.jump_cancel_from, skill.guard_cancel_from, skill.dodge_cancel_from]:
+			if point != -1 and not (0 <= point and point <= 1):
+				return _fail("动作「%s」的独立取消点应为 -1 或 0–1" % key)
+		if skill.duration <= 0 or skill.contact < 0 or skill.contact > skill.active_end or skill.active_end > skill.cancel_from or skill.cancel_from > 1:
 			return _fail("动作「%s」时序无效，需要 contact ≤ active_end ≤ cancel_from" % key)
 		if skill.cutin and not skill.cutin.valid():
 			return _fail("技能「%s」的特写配置无效" % key)

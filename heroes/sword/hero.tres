@@ -1,4 +1,7 @@
-[gd_resource type="Resource" load_steps=40 format=3]
+[gd_resource type="Resource" load_steps=42 format=3]
+
+[ext_resource type="Resource" path="res://assets/effects/light.tres" id="light_fx"]
+[ext_resource type="Resource" path="res://assets/effects/finisher.tres" id="finish_fx"]
 
 [ext_resource type="Script" path="res://heroes/sword/rig.gd" id="rig"]
 
@@ -21,21 +24,36 @@
 
 [sub_resource type="Resource" id="Resource_wadw8"]
 script = ExtResource("6_07v1b")
+duration = 0.22
+contact = 0.30
+active_end = 0.54
+move_cancel_from = 0.54
+jump_cancel_from = 0.48
+guard_cancel_from = 0.36
+hit_effect = ExtResource("light_fx")
 trail = 3
 reach = 75.0
 
 [sub_resource type="Resource" id="Resource_il0hr"]
 script = ExtResource("6_07v1b")
 trail = 2
-duration = 0.36
+duration = 0.26
+contact = 0.32
+active_end = 0.56
+move_cancel_from = 0.56
+jump_cancel_from = 0.5
+guard_cancel_from = 0.38
+hit_effect = ExtResource("light_fx")
 ratio = 1.2
 reach = 80.0
 
 [sub_resource type="Resource" id="Resource_7dsho"]
 script = ExtResource("6_07v1b")
 trail = 4
-duration = 0.48
-contact = 0.5
+duration = 0.39
+contact = 0.43
+guard_cancel_from = 0.55
+hit_effect = ExtResource("finish_fx")
 windup_pixels = 8.0
 ratio = 1.7
 reach = 95.0
@@ -215,6 +233,9 @@ accent = Color(1, 0.3372549, 0.45490196, 1)
 categories = Array[ExtResource("1_rkljd")]([ExtResource("2_aiwmw"), ExtResource("3_auaam")])
 animation_mode = 1
 rig_script = ExtResource("rig")
+attack_assist = 9.0
+braking = 8100.0
+turn_boost = 4.0
 petal_effects = true
 skill_one = &"horizontal"
 skill_two = &"vertical"

@@ -257,7 +257,10 @@ func start_combo() -> Enemy:
 func check_combo_parry() -> void:
 	var boss := start_combo()
 	var parries := []
-	hero.parried.connect(func(): parries.append(boss.hit_index))
+	hero.parried.connect(func():
+		assert(hero.motion == &"parry" and hero.visual.clock == 0)
+		parries.append(boss.hit_index)
+	)
 	hero.request(&"guard", 1)
 	advance(10)
 	assert(parries == [1] and hero.chain_hits == 1 and arena.hud.counter_prompt.visible)

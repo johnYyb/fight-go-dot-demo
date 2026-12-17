@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="HitEffectData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
+
+[resource]
+script = ExtResource("effect")
+hitstop = 0.033
+shake_strength = 1.5
+shake_duration = 0.033
+hit_flash = 0.08
+burst_size = 48.0
