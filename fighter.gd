@@ -5,7 +5,7 @@ const Machine = preload("res://fighter_state.gd")
 const State = Machine.State
 
 signal hit(target: Hurtbox, damage: int, push: int)
-signal impact(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool)
+signal impact(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter: bool)
 signal attack_region(area: Rect2, circle: bool)
 signal action_started(key: StringName)
 signal kicked_dust(point: Vector2, direction: int)
@@ -31,8 +31,11 @@ var timeline := Timeline.new()
 var intro: Cutin
 const Crescent = preload("res://crescent.gd")
 const FX = preload("res://combat_fx.gd")
-const Rig = preload("res://hero_rig.gd")
-var rig: Rig
+const Visual = preload("res://hero_visual.gd")
+var visual: Visual
+var rig: HeroRig:
+	get:
+		return visual.rig
 var seal: Sprite2D
 var last_echo := 0.0
 var data: Hero
@@ -52,7 +55,10 @@ var guarding: bool:
 	get:
 		return state == State.GUARD
 var guard := 0.0
+var guard_broken := false
 var parry_left := 0.0
+var chain_hits := 0
+var parried_cast := -1
 var retry := 0.0
 var immune := 0.0
 ## 受伤后的短暂免疫，防止被多个敌人连续控制。
@@ -62,7 +68,9 @@ var countering := false
 var parry_source: Node2D
 const COUNTER_FX = preload("res://assets/effects/counter.tres")
 var waves: Array[Crescent] = []
-@onready var body: Sprite2D = $Body
+var body: Sprite2D:
+	get:
+		return visual.body
 @onready var disc: Sprite2D = $Disc
 var cooldowns: Dictionary[StringName, float] = {}
 var hp := 0
@@ -75,8 +83,9 @@ var elapsed := 0.0
 var combo := 0
 var hits := 0
 var start_x := 0.0
-var motion: StringName
-var animation_time := 0.0
+var motion: StringName:
+	get:
+		return visual.motion
 var speed_x := 0.0
 var height := 0.0
 var start_height := 0.0
@@ -84,6 +93,9 @@ var debug_invincible := false
 var lift_speed := 0.0
 var stride := 0.0
 @onready var trail: Node2D = $Trail
+@onready var guard_fx: ColorRect = $Guard
+@onready var guard_material: ShaderMaterial = guard_fx.material
+var guard_age := 0.0
 
 func _ready() -> void:
 	hurtbox.team = team
@@ -93,7 +105,7 @@ func _ready() -> void:
 	seal = FX.light(self, FX.SEAL, Vector2.ZERO, Vector2(184, 52))
 	seal.z_index = -9
 	move_child(seal, 0)
-	draw.connect(_draw_guard)
+	draw.connect(_draw_immunity)
 
 func select_hero(hero: Hero) -> void:
 	_clear_intro()
@@ -101,24 +113,23 @@ func select_hero(hero: Hero) -> void:
 	skills = data.skills
 	settings = data.preferences()
 	disc.texture = data.disc
-	if rig:
-		remove_child(rig)
-		rig.queue_free()
-		rig = null
-	if data.use_rig:
-		rig = data.create_rig()
-		rig.echo_color = data.accent
-		rig.z_index = -7
-		add_child(rig)
-	else:
-		body.texture = null
+	if visual:
+		remove_child(visual)
+		visual.queue_free()
+	visual = Visual.new()
+	add_child(visual)
+	move_child(visual, trail.get_index())
+	visual.setup(data, false, facing)
 	hurtbox.size = data.hurtbox_size
 	hurtbox.position = Vector2.ZERO
 	hitstop = false
 	launched = 0
-	body.visible = not data.use_rig
 	guard = data.guard_max
+	guard_broken = false
+	chain_hits = 0
+	parried_cast = -1
 	machine.reset()
+	guard_fx.hide()
 	parry_left = 0
 	retry = 0
 	immune = 0
@@ -139,27 +150,9 @@ func select_hero(hero: Hero) -> void:
 	height = 0
 	lift_speed = 0
 	speed_x = 0
-	animation_time = 0.0
 	trail.queue_redraw()
-	motion = &""
-	_reset_pose()
-	disc.hide()
-	_pose(&"idle", 0)
-
-func _pose(key: StringName, index: int, offset := Vector2.ZERO, zoom := 1.0) -> void:
-	key = data.animation_for(key)
-	motion = key
-	if data.use_rig:
-		rig.scale = Vector2(facing * data.rig_scale, data.rig_scale)
-		return
-	var center := Vector2(data.sprite_offset.x, data.sprite_offset.y * zoom - height) + offset
-	data.frame_data(key).apply(body, index, center, facing, zoom)
-
-func _reset_pose() -> void:
-	body.position = data.sprite_offset
-	body.rotation = 0.0
-	body.scale = Vector2.ONE
 	seal.hide()
+	disc.hide()
 
 func _draw_trail() -> void:
 	if state != State.COMBO or skills[action].trail == Skill.Trail.NONE:
@@ -205,10 +198,8 @@ func _clear_intro() -> void:
 
 func _reset_action_pose() -> void:
 	disc.hide()
-	_reset_pose()
-	body.position.y -= height
-	if rig:
-		rig.position = Vector2(0, -height)
+	seal.hide()
+	visual.reset_pose(height)
 	trail.queue_redraw()
 
 func _enter_action(key: StringName) -> void:
@@ -223,7 +214,7 @@ func _enter_action(key: StringName) -> void:
 	stride = 0
 	start_x = position.x
 	start_height = height
-	_pose(key, 0)
+	visual.action(key, 0, 0, facing, height)
 	action_started.emit(key)
 	var skill := skills[key]
 	if skill.cutin and skill.cutin.enabled:
@@ -239,36 +230,53 @@ func release_guard() -> void:
 func request(key: StringName, direction: int) -> void:
 	machine.request(key, direction)
 
-func _draw_guard() -> void:
-	if immune > 0 or guarding:
-		var glow := Color("ffdb73") if immune > 0 or parry_left > 0 else Color("86cbff")
-		if immune > 0:
-			glow.a = minf(1, immune * 5)
-		var center := Vector2(0, -45 - height)
-		draw_arc(center, 49, 0, TAU, 64, glow, 2, true)
-		draw_circle(center, 48, Color(glow, glow.a * 0.13))
+func _sync_immunity_fx() -> void:
+	var fade := smoothstep(0, 0.16, immune)
+	visual.modulate = Color.WHITE.lerp(Color(1.65, 1.32, 0.86), fade)
+	queue_redraw()
+
+func _draw_immunity() -> void:
+	if immune <= 0:
+		return
+	var age: float = settings.immunity - immune
+	var fade := smoothstep(0, 0.16, immune)
+	for i in 12:
+		var t := fposmod(age * (1.1 + 0.15 * (i % 3)) + i * 0.38, 1.0)
+		var side := 1 if i % 2 else -1
+		var x := side * (18 + i * 7 % 19 + 5 * sin(i + t * PI))
+		var point := Vector2(x, -height - 4 - t * 96).round()
+		var alpha := fade * sin(t * PI)
+		draw_rect(Rect2(point - Vector2(1, 1), Vector2(4, 5)), Color(1, 0.65, 0.12, 0.24 * alpha))
+		draw_rect(Rect2(point, Vector2(2, 3)), Color(1, 0.9, 0.48, alpha))
+
+func _sync_guard_fx() -> void:
+	if not guarding:
+		chain_hits = 0
+	guard_fx.visible = guarding
+	guard_age = 0.0
+	guard_fx.scale.x = facing
+	guard_material.set_shader_parameter(&"parry", parry_left > 0 or chain_hits > 0)
+	guard_material.set_shader_parameter(&"age", 0.0)
 
 func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectData = null) -> bool:
-	if debug_invincible or immune > 0 or grace > 0 or state == State.DEATH or (action != &"" and skills[action].invulnerable):
+	if debug_invincible or grace > 0 or state == State.DEATH or (action != &"" and skills[action].invulnerable):
 		return false
-	var unblockable: bool = source != null and source.get(&"unblockable") == true
-	if guarding and not unblockable and parry_left > 0:
-		parry_left = 0
-		release_guard()
-		immune = settings.immunity
-		counter_left = data.counter_window
-		parry_source = source
-		face_attacker()
-		rage = mini(100, rage + data.parry_rage)
-		if source != null and source.has_method(&"stagger"):
-			source.stagger(data.parry_stun)
-		parried.emit()
-		if settings.auto:
-			machine.execute(&"attack", facing)
+	var in_front := source == null or (source.global_position.x - global_position.x) * facing >= 0
+	var blocked: bool = guarding and in_front and (source == null or source.get(&"unblockable") != true)
+	# 无敌期间仅允许同一敌人本次连击的后续段再次触发防反。
+	var linked := false
+	if blocked and chain_hits > 0 and source == parry_source:
+		var enemy := _parried_combo()
+		linked = enemy != null and enemy.hit_index == chain_hits + 1
+	if immune > 0 and not linked:
 		return false
-	if guarding and not unblockable:
+	if blocked and (parry_left > 0 or linked):
+		_perfect_parry(source)
+		return false
+	if blocked:
 		var chip := roundi(amount * (1 - data.reduction))
 		guard = maxf(0, guard - amount * 0.4)
+		guard_broken = guard == 0
 		hp = maxi(0, hp - chip)
 		_move_to(position.x + push * 0.4)
 		damaged.emit(chip, true)
@@ -282,6 +290,38 @@ func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectD
 	damaged.emit(amount, false)
 	_hurt()
 	return true
+
+func _parried_combo() -> Enemy:
+	if is_instance_valid(parry_source) and parry_source is Enemy and parry_source.in_combo(parried_cast):
+		return parry_source
+	return null
+
+func _perfect_parry(source: Node2D) -> void:
+	parry_left = 0
+	parry_source = source
+	parried_cast = source.cast_id if source is Enemy else -1
+	var enemy := _parried_combo()
+	var more_hits := enemy != null and enemy.hit_index < enemy.attack.hit_count
+	if more_hits and enemy.hit_index == chain_hits + 1:
+		chain_hits += 1
+	else:
+		machine.transition(State.MOVE)
+	immune = settings.immunity
+	_sync_immunity_fx()
+	counter_left = data.counter_window
+	face_attacker()
+	rage = mini(100, rage + data.parry_rage)
+	if not more_hits and source != null and source.has_method(&"stagger"):
+		source.stagger(data.parry_stun)
+	parried.emit()
+	if settings.auto:
+		machine.execute(&"attack", facing)
+
+func begin_counter() -> void:
+	face_attacker()
+	var enemy := _parried_combo()
+	if enemy:
+		enemy.stagger(data.parry_stun)
 
 func face_attacker() -> void:
 	if is_instance_valid(parry_source):
@@ -323,24 +363,31 @@ func _front_gap(from_x: float) -> float:
 			nearest = minf(nearest, gap)
 	return nearest
 
-func _deal(box: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool) -> bool:
+func _deal(box: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter: bool) -> bool:
 	if not is_instance_valid(box.receiver) or not box.receiver.take_hit(damage, push, self, effect):
 		return false
 	hit.emit(box, damage, push)
-	impact.emit(box, damage, push, effect, ultimate)
+	impact.emit(box, damage, push, effect, ultimate, counter)
 	return true
 
+func _damage(skill: Skill, event: SkillEvent) -> int:
+	var ratio := data.counter_ratio if countering else skill.ratio
+	return roundi(data.power * ratio * (event.damage_scale if event else 1.0))
+
+func _effect(skill: Skill, event: SkillEvent) -> HitEffectData:
+	if event and event.hit_effect:
+		return event.hit_effect
+	if countering and not event and (data.counter_skill == &"" or not skill.hit_effect):
+		return COUNTER_FX
+	return skill.hit_effect
+
 func _strike(box: Hurtbox, skill: Skill, event: SkillEvent = null) -> void:
-	var effect := event.hit_effect if event and event.hit_effect else skill.hit_effect
-	if countering:
-		effect = COUNTER_FX
+	var effect := _effect(skill, event)
 	var push := event.push if event else skill.push
 	if effect and effect.knockback >= 0:
 		push = effect.knockback
-	var damage_scale := event.damage_scale if event else 1.0
-	var damage := roundi(data.power * (data.counter_ratio if countering else skill.ratio * damage_scale))
 	var ultimate := machine.skill_slot == data.ultimate
-	if _deal(box, damage, push * facing, effect, ultimate):
+	if _deal(box, _damage(skill, event), push * facing, effect, ultimate, countering):
 		hits += 1
 		if not ultimate:
 			rage = mini(100, rage + 12)
@@ -352,10 +399,11 @@ func _launch(skill: Skill, event: SkillEvent, offset: Vector2, landing := 0) -> 
 	origin += offset
 	if style == &"volley":
 		aim = Vector2(facing * landing, position.y - origin.y).normalized()
-	var wave := Crescent.new(origin, aim * skill.speed, style, roundi(data.power * skill.ratio * event.damage_scale))
+	var wave := Crescent.new(origin, aim * skill.speed, style, _damage(skill, event))
 	wave.ultimate = machine.skill_slot == data.ultimate
+	wave.counter = countering
 	wave.attack_box = event.attack_box if event.attack_box else skill.attack_box
-	wave.effect = event.hit_effect if event.hit_effect else skill.hit_effect
+	wave.effect = _effect(skill, event)
 	wave.facing = facing
 	wave.push = (wave.effect.knockback if wave.effect and wave.effect.knockback >= 0 else event.push) * facing
 	FX.burst(get_parent(), origin, Vector2(55, 40), aim.angle())
@@ -380,7 +428,7 @@ func _advance_waves(dt: float) -> void:
 				target = box
 				break
 		if target:
-			var landed := _deal(target, wave.damage, wave.push, wave.effect, wave.ultimate)
+			var landed := _deal(target, wave.damage, wave.push, wave.effect, wave.ultimate, wave.counter)
 			if landed and not wave.ultimate:
 				rage = mini(100, rage + 12)
 			var size := Vector2(74, 125) if wave.kind == &"vertical" else Vector2(100, 78)
@@ -396,7 +444,12 @@ func _advance_waves(dt: float) -> void:
 func _tick_defense(dt: float) -> void:
 	retry = maxf(0, retry - dt)
 	counter_left = maxf(0, counter_left - dt)
-	if counter_left == 0 and not countering:
+	if chain_hits > 0:
+		var enemy := _parried_combo()
+		if not enemy or enemy.hit_index != chain_hits:
+			chain_hits = 0
+			guard_material.set_shader_parameter(&"parry", false)
+	if counter_left == 0 and not countering and chain_hits == 0:
 		parry_source = null
 	if grace > 0:
 		grace = maxf(0, grace - dt)
@@ -405,15 +458,20 @@ func _tick_defense(dt: float) -> void:
 		immune = maxf(0, immune - dt)
 		if immune < 0.000001:
 			immune = 0
-		queue_redraw()
+		_sync_immunity_fx()
 	if parry_left > 0:
 		parry_left = maxf(0, parry_left - dt)
 		if parry_left <= 0.000001:
 			parry_left = 0
 			retry = data.retry_delay
-			queue_redraw()
+			guard_material.set_shader_parameter(&"parry", false)
+	if guarding:
+		guard_age += dt
+		guard_material.set_shader_parameter(&"age", guard_age)
 	if not guarding and state != State.HURT:
 		guard = minf(data.guard_max, guard + data.guard_regen * dt)
+		if guard >= data.guard_max * 0.2:
+			guard_broken = false
 
 func tick(dt: float, direction: int, running := false) -> void:
 	if get_tree().paused:
@@ -423,6 +481,9 @@ func tick(dt: float, direction: int, running := false) -> void:
 		return
 	if guarding:
 		speed_x = 0
+		if direction != 0 and direction != facing:
+			facing = direction
+			guard_fx.scale.x = facing
 		direction = 0
 	if not waves.is_empty():
 		_advance_waves(dt)
@@ -445,8 +506,6 @@ func tick(dt: float, direction: int, running := false) -> void:
 	if previous_height > 0 and height == 0:
 		kicked_dust.emit(position, 0)
 	hurtbox.position.y = -height
-	if rig and state != State.SKILL:
-		rig.position = Vector2(0, -height)
 	machine.advance(dt, direction, running)
 
 func _tick_action(dt: float, direction: int) -> void:
@@ -455,26 +514,21 @@ func _tick_action(dt: float, direction: int) -> void:
 	elapsed += dt
 	var t := minf(1.0, elapsed / skill.duration)
 	var offset := Vector2.ZERO
-	var zoom := 1.0
+	var roll := 0.0
 	if state == State.DODGE or (state == State.COMBO and absf(t - skill.contact) < 0.14):
 		_echo()
 	match state:
 		State.COMBO:
 			_tick_combo(skill, dt, t)
-			offset.x = facing * skill.windup_pixels * _combo_pose(t, skill.contact)
+			if not skill.timeline.is_empty():
+				offset = timeline.advance(self, skill, previous, t, direction)
+			offset.x += facing * skill.windup_pixels * _combo_pose(t, skill.contact)
 		State.DODGE:
-			_tick_dodge(skill, t)
-			if data.dodge_roll:
-				zoom = 1 - 0.32 * sin(PI * t)
+			roll = lerpf(smoothstep(0, 1, t), 1 - pow(1 - t, 3), data.dodge_burst)
+			_move_to(start_x + facing * skill.distance * roll)
 		State.SKILL:
 			offset = timeline.advance(self, skill, previous, t, direction)
-	var clip := skill.clip_at(action, t) if state == State.SKILL else action
-	var frame := 0 if rig else skill.frame_at(t, data.frame_data(data.animation_for(clip)))
-	_pose(clip, frame, offset, zoom)
-	if rig:
-		rig.position = Vector2(0, -height) + offset
-		rig.current_skill = skill
-		rig.combat(dt, motion, t, elapsed, -rig.position.y, skill.contact)
+	visual.action(action, dt, elapsed, facing, height, offset, roll)
 	if t >= 1.0:
 		machine.complete()
 
@@ -487,14 +541,10 @@ func _combo_pose(t: float, contact: float) -> float:
 func _echo() -> void:
 	if elapsed - last_echo < 0.045:
 		return
-	if rig:
-		rig.echo()
-	else:
-		FX.echo(body, data.accent)
+	visual.echo()
 	last_echo = elapsed
 
 func _tick_move(dt: float, direction: int, running: bool) -> void:
-	_reset_pose()
 	var previous_x := position.x
 	var pace := 1.0 if running else data.walk_ratio
 	var rate := data.acceleration if direction else data.braking
@@ -503,29 +553,15 @@ func _tick_move(dt: float, direction: int, running: bool) -> void:
 			kicked_dust.emit(position, -direction)
 		rate *= data.turn_boost
 	speed_x = move_toward(speed_x, direction * data.speed * pace, dt * rate)
-	if direction != 0 and (not data.use_rig or direction * speed_x >= 0):
+	if direction != 0 and (not visual.rig or direction * speed_x >= 0):
 		facing = direction
 	_move_to(position.x + speed_x * dt)
-	if data.use_rig:
-		var travel := absf(position.x - previous_x)
-		_pose(&"jump" if height > 0 else (&"run" if travel > 0 else &"idle"), 0)
-		rig.locomotion(dt, travel, height)
-		return
-	if height > 0:
-		_pose(&"run", 1 if lift_speed > 0 else 3)
-		body.rotation = -facing * lift_speed * 0.00023
-		return
-	var clip: StringName = &"run" if direction else &"idle"
-	animation_time = animation_time + dt * (pace if direction else 1.0) if clip == motion else 0.0
-	_pose(clip, data.frame_data(clip).frame_at(animation_time, 0.09 if direction else 0.16))
-
-func _tick_dodge(skill: Skill, t: float) -> void:
-	var progress := lerpf(smoothstep(0, 1, t), 1 - pow(1 - t, 3), data.dodge_burst)
-	_move_to(start_x + facing * skill.distance * progress)
-	if not data.use_rig and data.dodge_roll:
-		body.rotation = facing * TAU * progress
+	visual.locomotion(dt, facing, pace if direction else 0.0, absf(position.x - previous_x), height, lift_speed)
 
 func _tick_combo(skill: Skill, dt: float, t: float) -> void:
+	trail.queue_redraw()
+	if timeline.controls_movement:
+		return
 	var contact := skill.contact
 	if elapsed <= dt:
 		stride = skill.distance
@@ -535,8 +571,10 @@ func _tick_combo(skill: Skill, dt: float, t: float) -> void:
 		if countering and is_instance_valid(parry_source):
 			var gap := (parry_source.global_position.x - global_position.x) * facing
 			stride = clampf(gap - 32, 0, 124)
-	_move_to(start_x + facing * stride * smoothstep(0.12, contact, t))
-	trail.queue_redraw()
+	var progress := smoothstep(0.12 if contact > 0.12 else 0.0, contact, t) if contact > 0 else 1.0
+	_move_to(start_x + facing * stride * progress)
+	if not skill.timeline.is_empty():
+		return
 	var finisher := combo == data.combo.size() - 1
 	if data.petal_effects and skill.trail == Skill.Trail.THRUST:
 		if t >= contact and t - dt / skill.duration < contact:

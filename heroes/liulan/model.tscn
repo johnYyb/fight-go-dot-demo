@@ -1,0 +1,214 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/parts.png" id="1_x3qio"]
+[ext_resource type="AnimationLibrary" path="res://heroes/liulan/library.tres" id="2_ketmb"]
+
+[node name="Liulan" type="Node2D"]
+texture_filter = 1
+
+[node name="Hips" type="Node2D" parent="."]
+position = Vector2(0, -41)
+
+[node name="Far" type="Sprite2D" parent="Hips"]
+modulate = Color(0.6392157, 0.7137255, 0.78039217, 1)
+position = Vector2(4, 0)
+rotation = -0.554279
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-11, -5)
+region_enabled = true
+region_rect = Rect2(3, 3, 22, 28)
+region_filter_clip_enabled = true
+
+[node name="Shin" type="Sprite2D" parent="Hips/Far"]
+position = Vector2(0, 20)
+rotation = 0.5306073
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-8, -4)
+region_enabled = true
+region_rect = Rect2(131, 3, 16, 26)
+region_filter_clip_enabled = true
+
+[node name="Boot" type="Sprite2D" parent="Hips/Far/Shin"]
+position = Vector2(0, 20)
+rotation = 0.023671776
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-6, -5)
+region_enabled = true
+region_rect = Rect2(259, 3, 19, 10)
+region_filter_clip_enabled = true
+
+[node name="Near" type="Sprite2D" parent="Hips"]
+position = Vector2(-4, 0)
+rotation = -0.026230082
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-11, -5)
+region_enabled = true
+region_rect = Rect2(3, 3, 22, 28)
+region_filter_clip_enabled = true
+
+[node name="Shin" type="Sprite2D" parent="Hips/Near"]
+position = Vector2(0, 20)
+rotation = 0.5803876
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-8, -4)
+region_enabled = true
+region_rect = Rect2(131, 3, 16, 26)
+region_filter_clip_enabled = true
+
+[node name="Boot" type="Sprite2D" parent="Hips/Near/Shin"]
+position = Vector2(0, 20)
+rotation = -0.55415756
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-6, -5)
+region_enabled = true
+region_rect = Rect2(259, 3, 19, 10)
+region_filter_clip_enabled = true
+
+[node name="Chest" type="Node2D" parent="Hips"]
+rotation = 0.06981317
+
+[node name="Arm" type="Sprite2D" parent="Hips/Chest"]
+modulate = Color(0.6431373, 0.64705884, 0.67058825, 1)
+position = Vector2(5, -21)
+rotation = 0.3488692
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-9, -8)
+region_enabled = true
+region_rect = Rect2(387, 131, 19, 26)
+region_filter_clip_enabled = true
+
+[node name="Forearm" type="Sprite2D" parent="Hips/Chest/Arm"]
+position = Vector2(0, 14)
+rotation = -0.85
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-6, -3)
+region_enabled = true
+region_rect = Rect2(3, 259, 12, 22)
+region_filter_clip_enabled = true
+
+[node name="Cape" type="Sprite2D" parent="Hips/Chest"]
+position = Vector2(-6, -27)
+rotation = -0.22200587
+scale = Vector2(0.59, 1)
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-59, -5)
+region_enabled = true
+region_rect = Rect2(387, 3, 65, 35)
+region_filter_clip_enabled = true
+
+[node name="Tail" type="Sprite2D" parent="Hips/Chest"]
+position = Vector2(-7, -42)
+rotation = -0.18151425
+scale = Vector2(0.79, 1)
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-42, -11)
+region_enabled = true
+region_rect = Rect2(131, 131, 46, 23)
+region_filter_clip_enabled = true
+
+[node name="Armor" type="Sprite2D" parent="Hips/Chest"]
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-27, -32)
+region_enabled = true
+region_rect = Rect2(3, 131, 46, 55)
+region_filter_clip_enabled = true
+
+[node name="Head" type="Sprite2D" parent="Hips/Chest"]
+position = Vector2(2, -37)
+rotation = -0.047472954
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-19, -16)
+region_enabled = true
+region_rect = Rect2(259, 131, 36, 28)
+region_filter_clip_enabled = true
+
+[node name="Sheath" type="Sprite2D" parent="Hips/Chest"]
+position = Vector2(5, -4)
+scale = Vector2(0.84, 1)
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-52, -4)
+region_enabled = true
+region_rect = Rect2(131, 259, 57, 26)
+region_filter_clip_enabled = true
+
+[node name="Sleeve" type="Sprite2D" parent="Hips/Chest"]
+position = Vector2(-6, -22)
+rotation = -0.1555586
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-9, -8)
+region_enabled = true
+region_rect = Rect2(387, 131, 19, 26)
+region_filter_clip_enabled = true
+
+[node name="Forearm" type="Sprite2D" parent="Hips/Chest/Sleeve"]
+position = Vector2(0, 14)
+rotation = -1.2596791
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-6, -3)
+region_enabled = true
+region_rect = Rect2(3, 259, 12, 22)
+region_filter_clip_enabled = true
+
+[node name="Hand" type="Sprite2D" parent="Hips/Chest/Sleeve/Forearm"]
+position = Vector2(0, 14)
+rotation = 0.9789054
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-12, -6)
+region_enabled = true
+region_rect = Rect2(259, 259, 19, 13)
+region_filter_clip_enabled = true
+
+[node name="Blade" type="Sprite2D" parent="Hips/Chest/Sleeve/Forearm/Hand"]
+modulate = Color(1, 1, 1, 0)
+position = Vector2(6, 0)
+scale = Vector2(0.001, 1)
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(0, -6)
+region_enabled = true
+region_rect = Rect2(387, 259, 60, 10)
+region_filter_clip_enabled = true
+
+[node name="Arc" type="Sprite2D" parent="."]
+modulate = Color(1, 1, 1, 0)
+position = Vector2(12, -47)
+rotation = 0.2443461
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-53, -59)
+region_enabled = true
+region_rect = Rect2(3, 387, 114, 108)
+region_filter_clip_enabled = true
+
+[node name="BackArc" type="Sprite2D" parent="."]
+modulate = Color(1, 0.8, 0.5, 0)
+position = Vector2(-12, -47)
+rotation = 3.3859386
+scale = Vector2(1.15, 1.15)
+texture = ExtResource("1_x3qio")
+centered = false
+offset = Vector2(-53, -59)
+region_enabled = true
+region_rect = Rect2(3, 387, 114, 108)
+region_filter_clip_enabled = true
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": ExtResource("2_ketmb")
+}

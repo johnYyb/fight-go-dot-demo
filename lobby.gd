@@ -2,7 +2,7 @@ extends Control
 
 const Roster = preload("res://roster.gd")
 const Hero = preload("res://hero_data.gd")
-const Rig = preload("res://hero_rig.gd")
+const Visual = preload("res://hero_visual.gd")
 const Training = preload("res://training.tscn")
 const Stage = preload("res://stage.tscn")
 const Arena = preload("res://training.gd")
@@ -21,10 +21,9 @@ var automatic: CheckBox
 var message: Label
 var arena: Node
 var all_filter: Button
-var previews := {}
+var previews: Dictionary[Hero, Visual] = {}
 var preview_key: StringName
 var preview_elapsed := 0.0
-var clock := 0.0
 
 func _style(fill: Color, edge: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -157,16 +156,10 @@ func _refresh_cards() -> void:
 		var caption := _label(card, Vector2(12, 208), "  ·  ".join(tags), 11, MUTED)
 		caption.size.x = 118
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		if hero.use_rig:
-			var rig := hero.create_rig()
-			rig.position = Vector2(78, 171)
-			rig.scale = Vector2.ONE * hero.preview_scale
-			card.add_child(rig)
-			previews[hero] = rig
-		else:
-			var sprite := Sprite2D.new()
-			card.add_child(sprite)
-			previews[hero] = sprite
+		var visual := Visual.new()
+		card.add_child(visual)
+		visual.setup(hero, true)
+		previews[hero] = visual
 	if previews.is_empty():
 		_label(cards, Vector2.ZERO, "没有匹配的英雄", 12, MUTED)
 		details.hide()
@@ -226,7 +219,7 @@ func _select(hero: Hero) -> void:
 		automatic.button_pressed = hero.auto_counter
 	)
 	_button(details, Rect2(199, 186, 66, 25), "保存").pressed.connect(_save)
-	var hint := "按住 %s 防御，关闭自动反击时按 %s 反击" % [HUD.key_label(&"guard"), HUD.key_label(&"attack")]
+	var hint := "按住 %s 防御正面，关闭自动反击时按 %s 反击" % [HUD.key_label(&"guard"), HUD.key_label(&"attack")]
 	message = _label(details, Vector2(16, 219), hint, 11, MUTED)
 	var start := _button(details, Rect2(16, 246, 121, 34), "训练场")
 	start.pressed.connect(_start.bind(false))
@@ -260,26 +253,12 @@ func _return() -> void:
 func _process(dt: float) -> void:
 	if not visible or previews.is_empty():
 		return
-	clock += dt
 	preview_elapsed += dt
 	if preview_key != &"" and preview_elapsed >= selected.skills[preview_key].duration:
 		preview_key = &""
 	for hero: Hero in previews:
-		var active := hero == selected and preview_key != &""
-		var key := preview_key if active else &"idle"
-		var t := preview_elapsed / hero.skills[key].duration if active else 0.0
-		var clip := hero.animation_for(hero.skills[key].clip_at(key, t) if active else key)
-		if hero.use_rig:
-			var rig: Rig = previews[hero]
-			if active:
-				rig.current_skill = hero.skills[key]
-				rig.combat(dt, clip, t, preview_elapsed, 0, hero.skills[key].contact)
-			else:
-				rig.locomotion(dt, 0, 0)
+		var visual := previews[hero]
+		if hero == selected and preview_key != &"":
+			visual.action(preview_key, dt, preview_elapsed, 1, 0)
 		else:
-			var sprite: Sprite2D = previews[hero]
-			var idle := hero.frame_data(&"idle")
-			var zoom := 190.0 * idle.rows / idle.texture.get_height()
-			var animation := hero.frame_data(clip)
-			var frame := hero.skills[key].frame_at(t, animation) if active else animation.frame_at(clock, 0.16)
-			animation.apply(sprite, frame, Vector2(71, 96), 1, zoom)
+			visual.locomotion(dt, 1, 0, 0, 0, 0)

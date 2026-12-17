@@ -73,7 +73,7 @@ func clip_at(key: StringName, t: float) -> StringName:
 			key = event.clip
 	return key
 
-func frame_at(t: float, animation_data: Clip) -> int:
+func clip_range(t: float) -> Vector2:
 	var first := 0.0
 	var last := 1.0
 	for event in timeline:
@@ -84,5 +84,9 @@ func frame_at(t: float, animation_data: Clip) -> int:
 			last = at
 			break
 		first = at
-	var interval := loop_frame_seconds if loop_frame_seconds > 0 else (last - first) * duration / animation_data.count()
-	return animation_data.frame_at((t - first) * duration, interval, loop_frame_seconds > 0)
+	return Vector2(first, last)
+
+func frame_at(t: float, animation_data: Clip) -> int:
+	var span := clip_range(t)
+	var interval := loop_frame_seconds if loop_frame_seconds > 0 else (span.y - span.x) * duration / animation_data.count()
+	return animation_data.frame_at((t - span.x) * duration, interval, loop_frame_seconds > 0)

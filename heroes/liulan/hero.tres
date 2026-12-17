@@ -1,0 +1,288 @@
+[gd_resource type="Resource" load_steps=46 format=3]
+
+[ext_resource type="Script" path="res://hero_data.gd" id="hero"]
+[ext_resource type="Script" path="res://skill_data.gd" id="skill"]
+[ext_resource type="Script" path="res://skill_event.gd" id="event"]
+[ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
+[ext_resource type="Script" path="res://cutin_data.gd" id="cutin"]
+[ext_resource type="Script" path="res://category_data.gd" id="category"]
+[ext_resource type="Resource" path="res://categories/melee.tres" id="melee"]
+[ext_resource type="Resource" path="res://categories/agile.tres" id="agile"]
+[ext_resource type="Resource" path="res://assets/effects/counter.tres" id="heavy"]
+[ext_resource type="AnimationLibrary" path="res://heroes/liulan/library.tres" id="library"]
+[ext_resource type="PackedScene" path="res://heroes/liulan/model.tscn" id="model"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/portrait.png" id="portrait"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/cutin.png" id="banner"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/icon_dodge.png" id="evade"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/icon_attack.png" id="basic"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/icon_dash.png" id="dash"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/icon_ring.png" id="ring"]
+[ext_resource type="Texture2D" path="res://heroes/liulan/assets/icon_sun.png" id="sun"]
+
+[sub_resource type="Resource" id="Light"]
+script = ExtResource("effect")
+hitstop = 0.025
+shake_strength = 1.0
+shake_duration = 0.035
+hit_flash = 0.055
+burst_size = 50.0
+knockback = 0
+hit_stun = 0.28
+
+[sub_resource type="Resource" id="Impact"]
+script = ExtResource("effect")
+hitstop = 0.10
+shake_strength = 4.0
+shake_duration = 0.16
+hit_flash = 0.16
+burst_size = 112.0
+hit_stun = 0.6
+zoom_percent = 3.5
+
+[sub_resource type="Resource" id="Attack"]
+script = ExtResource("skill")
+title = "普攻"
+icon = ExtResource("basic")
+
+[sub_resource type="Resource" id="Draw"]
+script = ExtResource("skill")
+duration = 0.29
+contact = 0.39
+ratio = 1.0
+reach = 81.0
+trail = 3
+push = 7
+
+[sub_resource type="Resource" id="Rise"]
+script = ExtResource("skill")
+duration = 0.32
+contact = 0.38
+ratio = 1.2
+reach = 80.0
+distance = 16.0
+trail = 2
+push = 9
+
+[sub_resource type="Resource" id="Cleave"]
+script = ExtResource("skill")
+duration = 0.46
+contact = 0.42
+ratio = 1.8
+reach = 87.0
+distance = 24.0
+windup_pixels = 9.0
+push = 34
+
+[sub_resource type="Resource" id="Dodge"]
+script = ExtResource("skill")
+title = "闪避"
+icon = ExtResource("evade")
+duration = 0.25
+distance = 116.0
+invulnerable = true
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Hurt"]
+script = ExtResource("skill")
+duration = 0.27
+
+[sub_resource type="Resource" id="Death"]
+script = ExtResource("skill")
+duration = 1.0
+
+[sub_resource type="Resource" id="Return1"]
+script = ExtResource("event")
+start = 0.2
+end = 0.34
+damage_scale = 0.25
+
+[sub_resource type="Resource" id="Return2"]
+script = ExtResource("event")
+start = 0.46
+end = 0.6
+damage_scale = 0.25
+
+[sub_resource type="Resource" id="Return3"]
+script = ExtResource("event")
+start = 0.76
+end = 0.88
+damage_scale = 0.5
+hit_effect = ExtResource("heavy")
+
+[sub_resource type="Resource" id="Reversal"]
+script = ExtResource("skill")
+title = "折风三返"
+duration = 0.58
+contact = 0.2
+active_end = 0.88
+cancel_from = 0.9
+reach = 92.0
+trail = 0
+hit_effect = SubResource("Light")
+timeline = Array[ExtResource("event")]([SubResource("Return1"), SubResource("Return2"), SubResource("Return3")])
+
+[sub_resource type="Resource" id="Step"]
+script = ExtResource("event")
+kind = 0
+start = 0.05
+end = 0.34
+travel = 152.0
+stop_gap = 37.0
+
+[sub_resource type="Resource" id="WindCut"]
+script = ExtResource("event")
+push = 12
+
+[sub_resource type="Resource" id="Gust"]
+script = ExtResource("skill")
+title = "瞬步"
+icon = ExtResource("dash")
+duration = 0.37
+cooldown = 3.0
+contact = 0.34
+active_end = 0.58
+ratio = 1.8
+reach = 86.0
+timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("WindCut")])
+follow_up = &"windfall"
+follow_open = 0.27
+follow_close = 1.15
+
+[sub_resource type="Resource" id="Rush"]
+script = ExtResource("event")
+kind = 0
+start = 0.11
+end = 0.42
+travel = 112.0
+stop_gap = 38.0
+
+[sub_resource type="Resource" id="Break"]
+script = ExtResource("event")
+push = 38
+hit_effect = SubResource("Impact")
+
+[sub_resource type="Resource" id="Windfall"]
+script = ExtResource("skill")
+title = "斩岚"
+animation = &"cleave"
+duration = 0.46
+contact = 0.42
+ratio = 2.6
+reach = 90.0
+timeline = Array[ExtResource("event")]([SubResource("Rush"), SubResource("Break")])
+
+[sub_resource type="Resource" id="Loop"]
+script = ExtResource("event")
+kind = 3
+start = 0.09
+end = 0.75
+count = 3
+damage_scale = 0.2
+hit_effect = SubResource("Light")
+
+[sub_resource type="Resource" id="RingEnd"]
+script = ExtResource("event")
+kind = 3
+start = 0.76
+end = 0.88
+damage_scale = 0.4
+hit_effect = SubResource("Impact")
+
+[sub_resource type="Resource" id="Circle"]
+script = ExtResource("skill")
+title = "回风"
+icon = ExtResource("ring")
+duration = 0.76
+cooldown = 3.0
+contact = 0.2
+active_end = 0.88
+cancel_from = 0.9
+ratio = 4.0
+reach = 88.0
+allow_air = true
+hover = true
+timeline = Array[ExtResource("event")]([SubResource("Loop"), SubResource("RingEnd")])
+
+[sub_resource type="Resource" id="Intro"]
+script = ExtResource("cutin")
+title = "赤霞 · 落日"
+portrait = ExtResource("banner")
+portrait_scale = 0.94
+title_color = Color(1, 0.85, 0.5, 1)
+title_offset = Vector2(135, 25)
+duration = 0.62
+
+[sub_resource type="Resource" id="Approach"]
+script = ExtResource("event")
+kind = 0
+start = 0.1
+end = 0.23
+travel = 178.0
+stop_gap = 44.0
+
+[sub_resource type="Resource" id="Flashes"]
+script = ExtResource("event")
+kind = 3
+start = 0.18
+end = 0.68
+count = 5
+damage_scale = 0.12
+hit_effect = SubResource("Light")
+
+[sub_resource type="Resource" id="Sunset"]
+script = ExtResource("event")
+kind = 3
+start = 0.75
+end = 0.87
+damage_scale = 0.45
+hit_effect = SubResource("Impact")
+
+[sub_resource type="Resource" id="Eclipse"]
+script = ExtResource("skill")
+title = "落日"
+icon = ExtResource("sun")
+duration = 1.35
+contact = 0.23
+active_end = 0.87
+cancel_from = 0.91
+invulnerable = true
+screen_tint = Color(0.42, 0.21, 0.32, 1)
+reach = 112.0
+ratio = 10.0
+cutin = SubResource("Intro")
+timeline = Array[ExtResource("event")]([SubResource("Approach"), SubResource("Flashes"), SubResource("Sunset")])
+
+[resource]
+script = ExtResource("hero")
+id = "liulan"
+title = "流岚"
+portrait = ExtResource("portrait")
+accent = Color(1, 0.54, 0.25, 1)
+categories = Array[ExtResource("category")]([ExtResource("melee"), ExtResource("agile")])
+max_hp = 930
+speed = 204.0
+acceleration = 4100.0
+turn_boost = 2.8
+dodge_burst = 0.8
+animation_mode = 2
+animation_library = ExtResource("library")
+visual_scene = ExtResource("model")
+combo = Array[StringName]([&"draw", &"rise", &"cleave"])
+counter_skill = &"reversal"
+skill_one = &"gust"
+skill_two = &"circle"
+ultimate = &"eclipse"
+skills = Dictionary[StringName, ExtResource("skill")]({
+&"attack": SubResource("Attack"),
+&"draw": SubResource("Draw"),
+&"rise": SubResource("Rise"),
+&"cleave": SubResource("Cleave"),
+&"dodge": SubResource("Dodge"),
+&"hurt": SubResource("Hurt"),
+&"death": SubResource("Death"),
+&"reversal": SubResource("Reversal"),
+&"gust": SubResource("Gust"),
+&"windfall": SubResource("Windfall"),
+&"circle": SubResource("Circle"),
+&"eclipse": SubResource("Eclipse")
+})

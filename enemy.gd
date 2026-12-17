@@ -24,6 +24,8 @@ var hp := 0
 var state := &"spawn"
 var state_time := 0.0
 var attack: Attack
+var cast_id := 0
+var hit_index := 0
 var next_attack: Attack
 var cooldown := 0.0
 var knockback := 0.0
@@ -152,6 +154,8 @@ func tick(dt: float) -> void:
 				_walk(facing, dt)
 			elif cooldown <= 0 and _attackers() < max_attackers:
 				attack = next_attack
+				cast_id += 1
+				hit_index = 0
 				unblockable = attack.unblockable
 				_enter(&"windup")
 			elif distance < next_attack.reach * 0.45:
@@ -159,11 +163,16 @@ func tick(dt: float) -> void:
 			else:
 				_separate(dt)
 		&"windup":
-			if state_time >= attack.windup:
+			if state_time >= _windup_time():
 				_strike()
 		&"strike":
 			if state_time >= STRIKE_FLASH:
-				_enter(&"recover")
+				var overshoot := state_time - STRIKE_FLASH
+				if hit_index < attack.hit_count:
+					_enter(&"windup")
+					state_time = overshoot
+				else:
+					_enter(&"recover")
 		&"recover":
 			if state_time >= attack.recover:
 				cooldown = data.cooldown
@@ -175,6 +184,12 @@ func tick(dt: float) -> void:
 				_enter(&"idle")
 	queue_redraw()
 
+func _windup_time() -> float:
+	return attack.windup if hit_index == 0 else attack.hit_interval - STRIKE_FLASH
+
+func in_combo(id: int) -> bool:
+	return cast_id == id and attack != null and attack.hit_count > 1 and state in [&"windup", &"strike"]
+
 func strike_bounds() -> Rect2:
 	if attack.attack_box:
 		return attack.attack_box.bounds(global_position, facing)
@@ -183,6 +198,7 @@ func strike_bounds() -> Rect2:
 
 func _strike() -> void:
 	_enter(&"strike")
+	hit_index += 1
 	swung.emit()
 	var area := strike_bounds()
 	var circle := attack.attack_box != null and attack.attack_box.shape == AttackBox.Shape.CIRCLE
@@ -261,11 +277,11 @@ func _draw() -> void:
 	var trim := data.accent.lerp(Color.WHITE, shine)
 	var dark := Color("2a1c24").lerp(Color.WHITE, shine * 0.6)
 	var skin := Color("e0b894").lerp(Color.WHITE, shine)
-	var windup := clampf(state_time / attack.windup, 0, 1) if attack and state == &"windup" else 0.0
+	var windup := clampf(state_time / _windup_time(), 0, 1) if attack and state == &"windup" else 0.0
 	var swing := REST_SWING
 	match state:
 		&"windup":
-			swing = lerpf(REST_SWING, -1.9, smoothstep(0.0, 1.0, windup))
+			swing = lerpf(REST_SWING if hit_index == 0 else 1.15, -1.9, smoothstep(0.0, 1.0, windup))
 		&"strike":
 			swing = lerpf(-1.9, 1.15, smoothstep(0.0, 0.7, state_time / STRIKE_FLASH))
 		&"recover":
@@ -313,6 +329,10 @@ func _draw() -> void:
 		var area := strike_bounds()
 		var bar := Rect2(area.position.x - global_position.x, -4, area.size.x, 5)
 		draw_rect(bar, Color(warning, 0.2 + 0.25 * pulse))
+		if attack.hit_count > 1:
+			for i in attack.hit_count:
+				var x := (i - (attack.hit_count - 1) * 0.5) * 7
+				draw_rect(Rect2(x - 2, -9, 5, 3), warning if i >= hit_index else Color("38262b"))
 		draw_string(ThemeDB.fallback_font, Vector2(-5, -94 * s - 4), "!!" if unblockable else "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * clampf(s, 1, 1.5)), warning)
 	if state != &"dead" and (hp < data.max_hp or data.show_name):
 		var width := 34.0 * maxf(s, 1.0) * (1.6 if data.show_name else 1.0)

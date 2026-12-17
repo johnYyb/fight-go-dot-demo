@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://training.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/maps/courtyard.png" id="2"]
@@ -6,9 +6,14 @@
 [ext_resource type="Script" path="res://hud.gd" id="4"]
 [ext_resource type="Script" path="res://training_dummy.gd" id="5"]
 [ext_resource type="Shader" path="res://assets/maps/courtyard.gdshader" id="6"]
+[ext_resource type="Shader" path="res://assets/effects/guard.gdshader" id="7"]
 
 [sub_resource type="ShaderMaterial" id="Courtyard"]
 shader = ExtResource("6")
+
+[sub_resource type="ShaderMaterial" id="Guard"]
+resource_local_to_scene = true
+shader = ExtResource("7")
 
 [node name="Training" type="Node2D"]
 script = ExtResource("1")
@@ -32,10 +37,16 @@ script = ExtResource("5")
 position = Vector2(218, 280)
 script = ExtResource("3")
 
-[node name="Body" type="Sprite2D" parent="Hero"]
-position = Vector2(0, -47)
-
 [node name="Trail" type="Node2D" parent="Hero"]
+
+[node name="Guard" type="ColorRect" parent="Hero"]
+visible = false
+z_index = 1
+material = SubResource("Guard")
+offset_top = -109.0
+offset_right = 80.0
+offset_bottom = 19.0
+mouse_filter = 2
 
 [node name="Disc" type="Sprite2D" parent="Hero"]
 visible = false

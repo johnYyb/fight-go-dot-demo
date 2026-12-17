@@ -86,7 +86,7 @@ func _ready() -> void:
 	guard_bar = _rect(Rect2(58, 51, 150, 3), Color("82ccff"))
 	_button(Rect2(358, 12, 108, 32), key_label(&"back") + "  英雄大厅").pressed.connect(back_requested.emit)
 	feedback = _label(Vector2(230, 51), "")
-	counter_prompt = _label(Vector2(170, 101), "")
+	counter_prompt = _label(Vector2(170, 76), "")
 	counter_prompt.size.x = 300
 	counter_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	counter_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,8 +148,12 @@ func refresh(hero: Fighter, total: int) -> void:
 	hp.size.x = 150.0 * hero.hp / hero.data.max_hp
 	guard_bar.size.x = 150.0 * hero.guard / hero.data.guard_max
 	feedback.text = ""
-	if hero.immune > 0:
+	if hero.chain_hits > 0:
+		feedback.text = "连续防反 ×%d · 按住 %s" % [hero.chain_hits, key_label(&"guard")]
+	elif hero.immune > 0:
 		feedback.text = "完美防反 · 无敌 %.1f 秒" % hero.immune
+	elif hero.guard_broken:
+		feedback.text = "破防 · 恢复中"
 	elif hero.guarding:
 		feedback.text = "招架中" if hero.parry_left > 0 else "防御中"
 	counter_prompt.visible = hero.counter_left > 0 and not hero.settings.auto

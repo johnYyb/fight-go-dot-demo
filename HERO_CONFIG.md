@@ -1,6 +1,6 @@
 # 英雄配置指南
 
-[返回项目结构](structure.md) · [逐帧示例：黄金骑士](heroes/knight/hero.tres) · [骨骼示例：绯红剑士](heroes/sword/hero.tres)
+[返回项目结构](structure.md) · [逐帧示例：黄金骑士](heroes/knight/hero.tres) · [骨骼示例：绯红剑士](heroes/sword/hero.tres) · [原生动画库示例：流岚](heroes/liulan/hero.tres)
 
 已有动画素材、复用现有技能行为时，通常只需编辑 Godot Resource，不需要为每个英雄编写控制脚本。**最快的方式是复制骑士配置，先让新卡片出现在大厅，再逐项替换素材和招式。**
 
@@ -20,6 +20,8 @@
 heroes/flame/
 ├── hero.tres       必需：HeroData
 ├── assets/         头像、动作图集、技能图标、立绘等
+├── library.tres    LIBRARY 模式的 AnimationLibrary，也可内嵌
+├── model.tscn      LIBRARY 模式可选的外观场景
 └── rig.gd          仅在使用专属骨骼实现时需要
 ```
 
@@ -87,7 +89,25 @@ heroes/flame/
 | `combat(dt, key, t, elapsed, altitude, contact)` | 播放招式；`key` 是动作键，`t` 是 0～1 的进度，`elapsed` 是已过秒数 |
 | `echo()` | 生成当前姿势的残影。可直接使用 `echo_color`，战斗时由英雄 `accent` 提供，扬尘和命中碎光共用此配色 |
 
-**切换模式不会自动转换素材。** 逐帧模式需要对应图集和帧数；骨骼模式需要兼容的骨架脚本和部件素材。仅绑定一张完整人物图不会自动生成骨架。
+### LIBRARY：Godot 原生动画库
+
+适合在 Godot 编辑器中用关键帧制作图集、部件或 `Skeleton2D` 骨骼动作。**切换模式不会自动转换旧素材**，无需引入 `AnimationTree`。
+
+正式示例：[流岚](heroes/liulan/hero.tres)。打开 [model.tscn](heroes/liulan/model.tscn)，选择 `AnimationPlayer` 即可编辑 [library.tres](heroes/liulan/library.tres) 的 13 个动作。模型使用[分层部件图集](heroes/liulan/assets/parts.png)，披风、头发、四肢和刀光分别打键。`windfall` 复用 `cleave` 动画，独立配置位移和伤害；`reversal` 通过三个近战事件实现一次反击三次命中。
+
+1. 建一个 `Node2D` 场景，原点放在脚底，人物默认朝右。添加名为 `Body` 的 `Sprite2D`，再添加一个与它同级的 `AnimationPlayer`，播放器的根路径设为 `..`。
+2. 在动画面板中制作 `idle`、`run`、`hurt`、`death`、`dodge`、所有普攻段、技能及追击段、独立防反和 `CLIP` 引用的动作。`SkillData.animation` 可复用已有动作。`jump` 可选，缺少时空中播放 `run`。建议让 `idle` 和 `run` 循环。
+3. 将默认动画库另存为 `library.tres`。在英雄配置中选 `animation_mode = LIBRARY`，将该资源赋给 `animation_library`。**不是拖入播放器节点或单个 Animation。**
+4. 选择外观来源：
+   - 单精灵可以留空 `visual_scene`。运行时自动创建 `Body`，位置使用 `sprite_offset`。需在动画中提供纹理；图集可用 `Body:texture`、`Body:hframes`、`Body:vframes` 和 `Body:frame` 离散轨道，先设置图集再设置帧号。
+   - 多部件或骨骼模型将场景保存为 `model.tscn`，赋给 `visual_scene`。这时初始位置、纹理和缩放都来自场景。只放外观节点，不放碰撞、战斗逻辑或自动播放组件。根节点下直接挂载的编辑器预览播放器会从运行时副本中移除。
+5. 重启后在大厅点击图标预览，在训练场按 F1 查看当前动作、动画秒数与战斗进度。可参考[训练场回归](tests/training.gd)中的 `check_library`，它在内存中创建测试英雄，不占正式英雄名额。
+
+**时间与轨道约定：**
+
+- 动作按 `SkillData.duration` 归一化采样。`CLIP` 把动作分成多段，每段独立播放完整动画。例如 0.6 秒的招式在 50% 切换动作，两段各用 0.3 秒，与原始动画长度无关。待机和移动使用动画库自身时长与循环方式。
+- 顿帧、慢动作和训练场暂停/单步都由战斗时钟控制。人物转向、跳跃高度和技能视觉偏移施加在模型外层，不要再用关键帧移动战斗节点。
+- 仅使用模型内部的属性或贝塞尔轨道。不要用方法、音频、嵌套播放轨道或 `..` 访问模型外的节点。伤害、弹道和实际位移仍由 [SkillEvent](skill_event.gd) 驱动。可用 `RESET` 动画统一重置不同动作没有共同打键的属性。
 
 ## 4. 配置普攻和技能槽
 
@@ -96,7 +116,8 @@ heroes/flame/
 | 入口 | 骑士示例 | 要求 |
 | --- | --- | --- |
 | J 普攻 | `attack` | 提供名称和图标；真正的连段由 `combo` 决定 |
-| `combo` | `attack1`、`attack2`、`attack3` | 数组不能为空；每段都要有独立的 `SkillData` |
+| `combo` | `attack1`、`attack2`、`attack3` | 数组不能为空；每段都要有独立的 `SkillData`，可配置多次命中 |
+| `counter_skill` | 留空 | 可指定独立反击动作 ID，放入 `skills`，不需要单独图标或按键，不与普攻、技能槽、追击或保留名称重名 |
 | K 闪避 | `dodge` | 配置图标、时长和 `distance`。保持 `cooldown = 0` 可连续闪避 |
 | U 技能一 | `skill_one = thrust` | 在 `skills` 中存在同名键 |
 | I 技能二 | `skill_two = shield` | 同上 |
@@ -111,11 +132,17 @@ heroes/flame/
 - `contact`、`active_end`、`cancel_from` 是**动作总时长的比例**，满足 `0 ≤ contact ≤ active_end ≤ cancel_from ≤ 1`。
 - 例如 `duration = 0.5`、`contact = 0.32`、`active_end = 0.76`、`cancel_from = 0.8`，表示 0.16 秒开始判定、0.38 秒结束判定、0.40 秒起允许取消后摇。
 - `ratio` 是伤害倍率，`reach` 是判定距离，`distance` 用于普攻前冲、闪避或飞盾距离，`push` 是普攻击退量。技能里的 `speed` 是弹道速度，不是英雄跑速。
-- 普攻的 `windup_pixels` 控制命中前的视觉回拉（0–16 像素，默认 5，设为 0 关闭）。逐帧和骨骼英雄共用，刀光和残影跟随 `contact`。不改变实际位移、命中框或取消窗口。
+- 普攻的 `windup_pixels` 控制命中前的视觉回拉（0–16 像素，默认 5，设为 0 关闭）。三种动画模式共用，刀光和残影跟随 `contact`。不改变实际位移、命中框或取消窗口。
 - `trail` 是普攻刀光形状：`NONE`、`ARC`（弧形下劈）、`RISING`（上挑）、`FLAT`（横扫）、`THRUST`（直刺）。只对连段动作生效。
 - `invulnerable` 为真时，整个动作期间不受伤害。示例中闪避和两个大招都打开了它；普通技能默认关闭。
 - `screen_tint` 是动作期间的背景调色，默认白色表示不变，例如月雨使用暗紫色。
-- 一段普攻或一次近战判定对每个目标只结算一次。多段攻击分段结算，每枚弹道命中路径上的第一个目标后消失。
+- 普攻和反击的 `timeline` 留空时，每个目标每段只命中一次。填入事件后，时间轴**替代**原始伤害判定，不会额外追加一次普攻。每个 `MELEE` 事件分别对每个目标去重。每枚弹道命中路径上的第一个目标后消失。
+
+### 一次按键连续命中
+
+以[霜影](heroes/shade/hero.tres)的第二段普攻为例：`duration = 0.26`、`ratio = 0.9`，添加两个 `MELEE` 事件。第一个 `start = 0.30`、`end = 0.48`，第二个 `start = 0.55`、`end = 0.70`，各设 `damage_scale = 0.5`。攻击力 100 时，单个目标受到 45 + 45 伤害，连击数增加 2。第一击用 `knockback = 0` 避免提前击退，最后一击再推开敌人。
+
+事件以动作时长的比例计时，与图集帧数无关。普通前冲和反击接近仍然有效；加入 `DASH` 或 `STEER` 后改由时间轴完全控制位移。闪避或受击中断时未触发的事件取消。普攻和反击不设置 `follow_up`，需要再次按 J 的普攻段放在 `combo` 中。
 - `loop_frame_seconds` 大于 0 时，等时长逐帧动作按指定的每帧秒数循环播放。若动画配置了 `frame_durations`，则优先使用动画自己的帧时长与 `loop`。
 
 ### 同键多段释放
@@ -155,7 +182,7 @@ U、I、O 都能配置同键追击。每段都是 `skills` 字典中的一个 `S
 
 ## 5. 组合技能时间轴
 
-普通 U、I、O 技能需要非空 `timeline`。在检查器中展开数组，为每一项新建 [SkillEvent](skill_event.gd)，先选 `kind`，再填对应参数。普攻、闪避、受击和死亡不使用这套通用事件数组。
+普通 U、I、O 技能需要非空 `timeline`，普攻和防反可选。在检查器中展开数组，为每一项新建 [SkillEvent](skill_event.gd)，先选 `kind`，再填对应参数。闪避、受击和死亡不使用这套通用事件数组。
 
 | `kind` | 关键字段及作用 |
 | --- | --- |
@@ -202,19 +229,29 @@ U、I、O 都能配置同键追击。每段都是 `skills` 字典中的一个 `S
 
 **防反配置**：
 
+月牙护盾朝向角色正面，金色表示防反窗口，冰蓝色表示普通防御。命中时按攻击者与英雄的水平相对位置判断方向，背后攻击不减伤、不消耗防御值，也不能触发防反。防反成功后，角色泛起淡金色亮光，金色粒子向上飘散，表示全身无敌。无敌结束时特效淡出。
+
+长按防御可以原地转身。攻击、闪避、受击或防反无敌结束后，仍按住防御会在地面恢复普通格挡，不会自动刷新防反窗口。破防后须先恢复至少 20% 防御值。
+
+精准防反[多段招式](STAGE_CONFIG.md#配置招式-enemyattack)的首段后，持续按住防御并面向敌人，可连续防反同一敌人本次出招的后续段，即使上一段的无敌尚未结束。每次成功独立获得怒气，刷新无敌和反击窗口；反击机会不叠加。松开防御会中止连防，但不取消已获得的无敌和反击机会。开启自动反击时，首段成功就会反击。
+
 | 字段 | 说明 |
 | --- | --- |
 | `parry_window` | 按下防御后的完美防反窗口，0.1～0.5 秒 |
 | `immunity` | 防反成功后的无敌时间，0.1～2 秒，与判定窗口独立 |
 | `auto_counter`、`counter_window` | 默认手动按 J，已保存的自动反击偏好优先；窗口按战斗时间计，慢动作期间同步放慢 |
-| `counter_ratio`、`parry_rage` | 反击伤害为 `power × counter_ratio`（默认 5 倍，不再乘终结段倍率）；后者是防反成功的怒气奖励 |
+| `counter_ratio`、`parry_rage` | 反击每击伤害为 `四舍五入(power × counter_ratio × damage_scale)`，默认 5 倍，不再乘动作 `ratio`；后者是防反成功的怒气奖励 |
 | `reduction` | 普通防御的减伤比例，`0.7` 表示减伤 70% |
 | `guard_max`、`guard_regen` | 防御值上限和每秒恢复量，上限必须大于 0 |
 | `retry_delay` | 未成功招架后，重新开启防反窗口的等待秒数 |
-| `parry_stun` | 完美防反成功后，攻击者陷入硬直的秒数，默认 0.8 |
+| `parry_stun` | 单段防反、连续防反末段或提前发动反击时，攻击者陷入硬直的秒数，默认 0.8 |
 | `hurt_grace` | 受伤后不会再次受伤的秒数，包含受击硬直本身，默认 0.9 |
 
-反击使用连段最后一段动作，自动转向攻击者并向前接近，命中反馈见 [counter.tres](assets/effects/counter.tres)。大厅可按英雄覆盖 `parry_window`、`immunity`、`auto_counter`。若改了资源默认值却看不到变化，请在大厅点击「恢复默认」再「保存」，检查是否仍在使用旧的 `user://combat.cfg` 偏好。
+`counter_skill` 留空时复用普攻最后一段（含其时间轴）。旧版单击防反继续使用 [counter.tres](assets/effects/counter.tres)。时间轴防反按事件 → 动作选择命中反馈，建议仅在终击配置强击退。手动和自动模式共用同一个反击动作。
+
+霜影的 `riposte` 使用 `spin` 起手，在动作 64% 处用 `CLIP` 切换至 `attack4`。五击倍率分别是 `0.16、0.16、0.16、0.16、0.36`，即 `80 × 4 + 180 = 500`。各击倍率不会自动归一化；要保持单击总伤害，可将倍率之和设为 1，注意逐击取整。
+
+大厅可按英雄覆盖 `parry_window`、`immunity`、`auto_counter`。若改了资源默认值却看不到变化，请在大厅点击「恢复默认」再「保存」，检查是否仍在使用旧的 `user://combat.cfg` 偏好。
 
 ## 7. 配置检查清单
 

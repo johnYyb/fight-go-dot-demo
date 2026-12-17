@@ -1,6 +1,7 @@
-[gd_resource type="Resource" load_steps=74 format=3]
+[gd_resource type="Resource" load_steps=85 format=3]
 
 [ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
+[ext_resource type="Resource" path="res://assets/effects/counter.tres" id="counter_fx"]
 [ext_resource type="Script" path="res://attack_box.gd" id="box"]
 
 [ext_resource type="Script" path="res://hero_data.gd" id="hero"]
@@ -125,14 +126,37 @@ reach = 68.0
 distance = 12.0
 push = 6
 
+[sub_resource type="Resource" id="QuickHit"]
+script = ExtResource("effect")
+hitstop = 0.025
+shake_strength = 1.0
+shake_duration = 0.035
+hit_flash = 0.055
+burst_size = 48.0
+knockback = 0
+
+[sub_resource type="Resource" id="TwinFirst"]
+script = ExtResource("event")
+start = 0.3
+end = 0.48
+damage_scale = 0.5
+hit_effect = SubResource("QuickHit")
+
+[sub_resource type="Resource" id="TwinLast"]
+script = ExtResource("event")
+start = 0.55
+end = 0.7
+damage_scale = 0.5
+push = 7
+
 [sub_resource type="Resource" id="Cut2"]
 script = ExtResource("skill")
+timeline = Array[ExtResource("event")]([SubResource("TwinFirst"), SubResource("TwinLast")])
 duration = 0.26
 trail = 2
 ratio = 0.9
 reach = 72.0
 distance = 14.0
-push = 7
 
 [sub_resource type="Resource" id="Cut3"]
 script = ExtResource("skill")
@@ -152,6 +176,56 @@ ratio = 1.55
 reach = 85.0
 distance = 23.0
 push = 32
+
+[sub_resource type="Resource" id="Counter1"]
+script = ExtResource("event")
+start = 0.2
+end = 0.3
+damage_scale = 0.16
+
+[sub_resource type="Resource" id="Counter2"]
+script = ExtResource("event")
+start = 0.34
+end = 0.44
+damage_scale = 0.16
+
+[sub_resource type="Resource" id="Counter3"]
+script = ExtResource("event")
+start = 0.48
+end = 0.58
+damage_scale = 0.16
+
+[sub_resource type="Resource" id="Counter4"]
+script = ExtResource("event")
+start = 0.62
+end = 0.72
+damage_scale = 0.16
+
+[sub_resource type="Resource" id="CounterClip"]
+script = ExtResource("event")
+kind = 8
+start = 0.64
+clip = &"attack4"
+
+[sub_resource type="Resource" id="Counter5"]
+script = ExtResource("event")
+start = 0.8
+end = 0.9
+damage_scale = 0.36
+hit_effect = ExtResource("counter_fx")
+
+[sub_resource type="Resource" id="Riposte"]
+script = ExtResource("skill")
+title = "幻影五连斩"
+animation = &"spin"
+duration = 0.66
+contact = 0.2
+active_end = 0.9
+cancel_from = 0.9
+reach = 90.0
+trail = 3
+hit_effect = SubResource("QuickHit")
+timeline = Array[ExtResource("event")]([SubResource("Counter1"), SubResource("Counter2"), SubResource("Counter3"), SubResource("Counter4"), SubResource("CounterClip"), SubResource("Counter5")])
 
 [sub_resource type="Resource" id="Evade"]
 script = ExtResource("skill")
@@ -386,6 +460,7 @@ animations = Dictionary[StringName, ExtResource("clip")]({
 &"cross": SubResource("Cross")
 })
 combo = Array[StringName]([&"attack1", &"attack2", &"attack3", &"attack4"])
+counter_skill = &"riposte"
 skill_one = &"dash1"
 skill_two = &"spin"
 ultimate = &"cross"
@@ -395,6 +470,7 @@ skills = Dictionary[StringName, ExtResource("skill")]({
 &"attack2": SubResource("Cut2"),
 &"attack3": SubResource("Cut3"),
 &"attack4": SubResource("Cut4"),
+&"riposte": SubResource("Riposte"),
 &"dodge": SubResource("Evade"),
 &"hurt": SubResource("Stagger"),
 &"death": SubResource("Fall"),

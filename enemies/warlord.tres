@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://enemy_attack.gd" id="1_8wh7a"]
 [ext_resource type="Script" path="res://enemy_data.gd" id="2_pfbp1"]
@@ -22,6 +22,17 @@ reach = 110.0
 push = 34
 unblockable = true
 
+[sub_resource type="Resource" id="TripleStrike"]
+script = ExtResource("1_8wh7a")
+title = "赤岩三连斩"
+windup = 0.7
+recover = 0.9
+damage = 55
+hit_count = 3
+hit_interval = 0.48
+reach = 88.0
+push = 6
+
 [resource]
 script = ExtResource("2_pfbp1")
 id = "warlord"
@@ -35,4 +46,4 @@ armor = true
 launch_immune = true
 cooldown = 1.0
 show_name = true
-attacks = Array[ExtResource("1_8wh7a")]([SubResource("Resource_7o8d6"), SubResource("Resource_aynll")])
+attacks = Array[ExtResource("1_8wh7a")]([SubResource("Resource_7o8d6"), SubResource("Resource_aynll"), SubResource("TripleStrike")])

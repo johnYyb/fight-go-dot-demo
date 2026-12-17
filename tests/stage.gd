@@ -83,6 +83,7 @@ func run() -> void:
 	check_resources()
 	check_enemy_combat()
 	check_parry_and_unblockable()
+	check_combo_parry()
 	check_armor_and_slots()
 	check_launch()
 	await check_camera_and_waves()
@@ -116,7 +117,7 @@ func check_resources() -> void:
 	for id in ["grunt", "brute", "warlord"]:
 		assert(foe(id).valid())
 	var warlord := foe("warlord")
-	assert(warlord.show_name and warlord.armor and warlord.attacks.size() == 2)
+	assert(warlord.show_name and warlord.armor and warlord.attacks.any(func(a): return a.hit_count == 3 and not a.unblockable))
 	assert(warlord.attacks.any(func(a): return a.unblockable))
 	var late := custom_stage([700, 600])
 	assert(not late.valid())
@@ -238,6 +239,81 @@ func check_parry_and_unblockable() -> void:
 	boss.position.x = hero.position.x + 40
 	boss._strike()
 	assert(hero.hp == hero.data.max_hp)
+	shutdown()
+
+func start_combo() -> Enemy:
+	boot()
+	hero.position.x = 300
+	var config := foe("warlord").duplicate(true) as EnemyData
+	config.attacks.assign(config.attacks.filter(func(a): return a.hit_count == 3))
+	var boss := add_enemy(config, 350)
+	for frame in 100:
+		advance(1)
+		if boss.state == &"windup" and boss.state_time >= boss.attack.windup - 0.1:
+			break
+	assert(boss.state == &"windup")
+	return boss
+
+func check_combo_parry() -> void:
+	var boss := start_combo()
+	var parries := []
+	hero.parried.connect(func(): parries.append(boss.hit_index))
+	hero.request(&"guard", 1)
+	advance(10)
+	assert(parries == [1] and hero.chain_hits == 1 and arena.hud.counter_prompt.visible)
+	hero.take_hit(100, 0, add_enemy(foe(), 520))
+	assert(parries == [1] and hero.hp == hero.data.max_hp)
+	advance(90)
+	assert(parries == [1, 2, 3] and boss.state == &"hurt" and not boss.attack)
+	assert(hero.hp == hero.data.max_hp and hero.guard == hero.data.guard_max)
+	assert(hero.rage == 3 * hero.data.parry_rage and hero.counter_left > 0 and hero.chain_hits == 0)
+	hero.request(&"attack", 1)
+	advance(30)
+	assert(arena.total == hero.data.power * hero.data.counter_ratio)
+	shutdown()
+
+	boss = start_combo()
+	hero.request(&"guard", 1)
+	advance(8)
+	assert(hero.hitstop and hero.chain_hits == 1)
+	hero.request(&"attack", 1)
+	advance(30)
+	assert(boss.state == &"hurt" and boss.hit_index == 1 and arena.total == hero.data.power * hero.data.counter_ratio)
+	shutdown()
+
+	boss = start_combo()
+	hero.settings.immunity = 0.1
+	hero.request(&"guard", 1)
+	advance(50)
+	assert(hero.chain_hits == 2 and boss.hit_index == 2)
+	hero.request(&"attack", 1)
+	advance(25)
+	assert(boss.state == &"hurt" and boss.hit_index == 2 and arena.total == hero.data.power * hero.data.counter_ratio)
+	shutdown()
+
+	boss = start_combo()
+	hero.request(&"guard", 1)
+	advance(250)
+	assert(boss.cast_id >= 2 and hero.guarding and hero.guard < hero.data.guard_max)
+	assert(hero.rage == 3 * hero.data.parry_rage and hero.chain_hits == 0)
+	shutdown()
+
+	boss = start_combo()
+	var released_hits := []
+	hero.parried.connect(func(): released_hits.append(boss.hit_index))
+	hero.request(&"guard", 1)
+	advance(10)
+	hero.release_guard()
+	advance(80)
+	assert(released_hits == [1] and hero.hp < hero.data.max_hp and boss.hit_index == 3)
+	shutdown()
+
+	boss = start_combo()
+	hero.request(&"guard", 1)
+	hero.tick(hero.settings.window, 0)
+	var damage := roundi(boss.attack.damage * (1 - hero.data.reduction))
+	advance(80)
+	assert(hero.guarding and hero.rage == 0 and hero.hp == hero.data.max_hp - 3 * damage)
 	shutdown()
 
 func check_armor_and_slots() -> void:

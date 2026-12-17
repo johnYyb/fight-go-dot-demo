@@ -5,7 +5,7 @@ const Category = preload("res://category_data.gd")
 const Skill = preload("res://skill_data.gd")
 const Clip = preload("res://animation_data.gd")
 const Rig = preload("res://hero_rig.gd")
-enum AnimationMode { FRAMES, SKELETON }
+enum AnimationMode { FRAMES, SKELETON, LIBRARY }
 const SETTINGS := "user://combat.cfg"
 const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", &"hurt", &"death", &"jump", &"guard"]
 @export var id: String
@@ -30,8 +30,11 @@ const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", 
 @export var air_attack_fall_speed := 145.0
 @export var hurtbox_size := Vector2(36, 85)
 @export_group("动画")
-## FRAMES 读取动作资源；SKELETON 实例化当前英雄绑定的 HeroRig 子类。
+## FRAMES 读取图集，SKELETON 创建程序骨架，LIBRARY 采样原生动画库。
 @export var animation_mode := AnimationMode.FRAMES
+@export var animation_library: AnimationLibrary
+## 可选的纯表现 Node2D 场景。留空时提供一个名为 Body 的 Sprite2D。
+@export var visual_scene: PackedScene
 @export var rig_script: GDScript
 @export_range(0.001, 5.0, 0.001) var rig_scale := 0.084
 @export_range(0.001, 5.0, 0.001) var preview_scale := 0.136
@@ -58,6 +61,7 @@ var _legacy_clips: Dictionary[StringName, Clip] = {}
 @export_range(0.1, 0.5, 0.05) var parry_window := 0.3
 @export_range(0.1, 2, 0.1) var immunity := 0.8
 @export var auto_counter := false
+@export var counter_skill: StringName
 @export var counter_window := 0.8
 @export var counter_ratio := 5.0
 @export var parry_rage := 15
@@ -103,6 +107,56 @@ func save_preferences(window: float, seconds: float, automatic: bool) -> Error:
 func create_rig() -> Rig:
 	return rig_script.new() as Rig
 
+func create_model() -> Node2D:
+	if visual_scene:
+		var instance := visual_scene.instantiate()
+		if not instance is Node2D:
+			if instance:
+				instance.free()
+			return null
+		# 编辑器预览用的播放器不能与战斗时钟同时驱动模型。
+		for child in instance.get_children():
+			if child is AnimationPlayer:
+				child.free()
+		return instance
+	var model := Node2D.new()
+	var sprite := Sprite2D.new()
+	sprite.name = "Body"
+	sprite.position = sprite_offset
+	model.add_child(sprite)
+	return model
+
+func _validate_library() -> bool:
+	if not animation_library or (visual_scene and not visual_scene.can_instantiate()):
+		return _fail("LIBRARY 需要 AnimationLibrary 和可实例化的表现模型")
+	var model := create_model()
+	if not model:
+		return _fail("visual_scene 的根节点必须为 Node2D")
+	var issue := _track_issue(model)
+	model.free()
+	if not issue.is_empty():
+		return _fail(issue)
+	return true
+
+func _track_issue(model: Node2D) -> String:
+	for key in animation_library.get_animation_list():
+		var animation := animation_library.get_animation(key)
+		if not animation or animation.length <= 0 or not is_finite(animation.length):
+			return "动画「%s」时长无效" % key
+		for i in animation.get_track_count():
+			if not animation.track_is_enabled(i):
+				continue
+			var path := animation.track_get_path(i)
+			if animation.track_get_type(i) not in [Animation.TYPE_VALUE, Animation.TYPE_BEZIER]:
+				return "动画「%s」只支持属性和贝塞尔轨道：%s" % [key, path]
+			var names := path.get_concatenated_names()
+			if path.is_absolute() or ".." in names.split("/") or path.get_subname_count() == 0:
+				return "动画「%s」轨道必须指向表现模型内的属性：%s" % [key, path]
+			var target := model.get_node_or_null(NodePath(names))
+			if not target or not (path.get_subname(0) in target) or path.get_subname(0) == &"script":
+				return "动画「%s」轨道目标无效：%s" % [key, path]
+	return ""
+
 func _valid_rig() -> bool:
 	if not rig_script or not rig_script.can_instantiate() or rig_scale <= 0 or preview_scale <= 0:
 		return false
@@ -120,6 +174,8 @@ func _fail(reason: String) -> bool:
 func valid() -> bool:
 	if animation_mode not in AnimationMode.values() or (use_rig and not _valid_rig()):
 		return _fail("动画模式无效或未绑定可实例化的 HeroRig 脚本")
+	if animation_mode == AnimationMode.LIBRARY and not _validate_library():
+		return false
 	if id.is_empty() or title.is_empty() or not portrait:
 		return _fail("id、title、portrait 均为必填")
 	if combo.is_empty():
@@ -132,13 +188,17 @@ func valid() -> bool:
 		return _fail("turn_boost 应为 1–5，dodge_burst 应为 0–1")
 	var slots := [skill_one, skill_two, ultimate]
 	var required: Array[StringName] = [&"idle", &"run", &"hurt", &"death", &"dodge"]
+	if counter_skill != &"":
+		if counter_skill in RESERVED or counter_skill in combo or counter_skill in slots:
+			return _fail("独立防反不能使用保留名称、普攻段或技能槽 ID")
+		required.append(counter_skill)
 	for key in slots:
 		if key in RESERVED or key in combo or slots.count(key) > 1:
 			return _fail("技能槽 ID「%s」为空、重复或使用了保留名称" % key)
 		var current: StringName = key
 		var chain: Array[StringName] = []
 		while current != &"":
-			if current in chain or current in RESERVED or current in combo or (current != key and current in slots):
+			if current in chain or current in RESERVED or current in combo or current == counter_skill or (current != key and current in slots):
 				return _fail("技能「%s」的追击段「%s」循环引用或与其他入口冲突" % [key, current])
 			chain.append(current)
 			var part := skills.get(current) as Skill
@@ -146,21 +206,24 @@ func valid() -> bool:
 				return _fail("技能「%s」缺失或时间轴无效" % current)
 			if part.follow_up != &"" and not (is_finite(part.follow_close) and 0 <= part.follow_open and part.follow_open < part.follow_close):
 				return _fail("技能「%s」追击窗口无效，需要 0 ≤ follow_open < follow_close" % current)
-			for event in part.timeline:
-				if event.kind == Skill.Event.Kind.CLIP and not use_rig and not _valid_sheet(animation_for(event.clip)):
-					return _fail("时间轴动作无效，请检查图集、行列、帧数、帧时长及缩放：%s" % event.clip)
 			current = part.follow_up
 		required.append_array(chain)
 	required.append_array(combo)
 	for key in required:
 		var clip := animation_for(key)
-		if not use_rig and not _valid_sheet(clip):
-			return _fail("动作无效，请检查图集、行列、帧数、帧时长及缩放：%s" % clip)
+		if not _valid_clip(clip):
+			return _fail("动作缺失或无效，请检查动画库或图集配置：%s" % clip)
 		if key in [&"idle", &"run"]:
 			continue
 		var skill := skills.get(key) as Skill
 		if not skill:
 			return _fail("缺少动作配置：%s" % key)
+		if key in combo or key == counter_skill:
+			if skill.follow_up != &"" or (not skill.timeline.is_empty() and not skill.valid_timeline(disc != null)):
+				return _fail("普攻或防反「%s」时间轴无效，不能设置同键追击" % key)
+		for event in skill.timeline:
+			if event and event.kind == Skill.Event.Kind.CLIP and not _valid_clip(animation_for(event.clip)):
+				return _fail("时间轴动作缺失或无效：%s" % event.clip)
 		if not (0 <= skill.windup_pixels and skill.windup_pixels <= 16):
 			return _fail("动作「%s」蓄势距离应为 0–16 像素" % key)
 		if (skill.attack_box and not skill.attack_box.valid()) or (skill.hit_effect and not skill.hit_effect.valid()):
@@ -183,7 +246,11 @@ func animation_for(key: StringName) -> StringName:
 		return skills[key].animation
 	return key
 
-func _valid_sheet(clip: StringName) -> bool:
+func _valid_clip(clip: StringName) -> bool:
+	if use_rig:
+		return true
+	if animation_mode == AnimationMode.LIBRARY:
+		return animation_library.has_animation(clip)
 	var config := frame_data(clip)
 	return config != null and config.valid()
 

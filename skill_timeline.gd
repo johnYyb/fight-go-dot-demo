@@ -6,10 +6,14 @@ const FX = preload("res://combat_fx.gd")
 
 var marks_by_event: Array[Dictionary] = []
 var counts: Array[int] = []
+var controls_movement := false
 
 func reset(skill: Skill) -> void:
 	marks_by_event.clear()
+	controls_movement = false
 	for event in skill.timeline:
+		if event.kind in [Event.Kind.DASH, Event.Kind.STEER]:
+			controls_movement = true
 		marks_by_event.append({})
 	counts.resize(skill.timeline.size())
 	counts.fill(0)
@@ -118,16 +122,19 @@ func _hit_region(actor: FighterController, skill: Skill, event: Event, targets: 
 	var circle := shape != null and shape.shape == AttackBox.Shape.CIRCLE
 	var rear := skill.reach if event.kind == Event.Kind.AREA else (16.0 if event.kind == Event.Kind.MELEE else 0.0)
 	var origin := actor.hurtbox.global_position
+	var basic := actor.state == FighterController.State.COMBO and event.kind == Event.Kind.MELEE
 	var area := Rect2(origin + Vector2(-rear if actor.facing > 0 else -skill.reach, -85), Vector2(skill.reach + rear, 85))
 	if shape:
 		area = shape.bounds(origin, actor.facing)
+	elif basic:
+		area = Rect2(origin + Vector2(0, -78), Vector2(actor.facing * skill.reach, 68)).abs()
 	actor.attack_region.emit(area, circle)
 	for box in targets:
 		var id := box.get_instance_id()
 		if marks.has(id) or not is_instance_valid(box.receiver):
 			continue
 		# 旧技能以目标中心距离判定，显式配置后才使用受击框全宽。
-		if not shape and (actor._gap(box) < -rear or actor._gap(box) > skill.reach):
+		if not basic and not shape and (actor._gap(box) < -rear or actor._gap(box) > skill.reach):
 			continue
 		if AttackBox.overlaps(area, circle, box.rect()):
 			marks[id] = true

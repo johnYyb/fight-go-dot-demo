@@ -11,6 +11,7 @@ var buffered: StringName
 var buffer_time := 0.0
 var buffer_direction := 0
 var queued := false
+var guard_held := false
 var skill_slot: StringName
 var follow_slot: StringName
 var follow_source: SkillData
@@ -26,6 +27,7 @@ func reset() -> void:
 	pending = &""
 	buffered = &""
 	queued = false
+	guard_held = false
 	skill_slot = &""
 	_clear_follow()
 
@@ -44,11 +46,11 @@ func can_input_follow() -> bool:
 	return follow_source != null and follow_age + actor.data.input_buffer + 0.000001 >= follow_source.follow_open
 
 func transition(next: State, key: StringName = &"", slot: StringName = &"") -> void:
-	if actor.guarding:
+	var was_guarding := actor.guarding
+	if was_guarding:
 		if actor.parry_left > 0:
 			actor.retry = actor.data.retry_delay
 		actor.parry_left = 0
-		actor.queue_redraw()
 	if next == State.SKILL:
 		skill_slot = slot if slot != &"" else key
 		var part := actor.skills[key]
@@ -65,10 +67,10 @@ func transition(next: State, key: StringName = &"", slot: StringName = &"") -> v
 	actor.countering = false
 	queued = false
 	actor._reset_action_pose()
-	if next == State.GUARD:
-		if actor.retry <= 0 and actor.immune <= 0:
-			actor.parry_left = actor.settings.window
-		actor.queue_redraw()
+	if next == State.DEATH:
+		guard_held = false
+	if was_guarding or actor.guarding:
+		actor._sync_guard_fx()
 	if next in [State.MOVE, State.GUARD]:
 		return
 	buffered = &""
@@ -86,6 +88,7 @@ func can_cancel() -> bool:
 			return false
 
 func release_guard() -> void:
+	guard_held = false
 	if actor.guarding:
 		transition(State.MOVE)
 	if buffered == &"guard":
@@ -94,6 +97,10 @@ func release_guard() -> void:
 		pending = &""
 
 func request(key: StringName, direction: int) -> void:
+	if key == &"guard":
+		if guard_held or actor.get_tree().paused or state == State.DEATH:
+			return
+		guard_held = true
 	if actor.hitstop:
 		if not actor.get_tree().paused and state != State.DEATH:
 			pending = key
@@ -104,7 +111,7 @@ func request(key: StringName, direction: int) -> void:
 func execute(key: StringName, direction: int) -> void:
 	if actor.get_tree().paused or state == State.DEATH:
 		return
-	if key == &"guard" and (actor.guarding or actor.guard <= 0):
+	if key == &"guard" and (actor.guarding or actor.guard_broken or actor.guard <= 0):
 		return
 	var following := follow_source != null and key == follow_slot
 	if key == &"jump" and state == State.MOVE and actor.height > 0 and actor.lift_speed < 0 and actor.data.input_buffer > 0:
@@ -149,23 +156,25 @@ func execute(key: StringName, direction: int) -> void:
 	if key == &"jump":
 		if not follow_source or not actor.skills[follow_source.follow_up].allow_air:
 			_clear_follow()
-		release_guard()
 		transition(State.MOVE)
 		actor.lift_speed = actor.data.jump_speed
 		return
 	if key == &"guard":
+		if actor.retry <= 0 and actor.immune <= 0:
+			actor.parry_left = actor.settings.window
 		transition(State.GUARD)
 		return
 	if key == &"attack":
 		var retaliate := actor.counter_left > 0
 		if retaliate:
-			actor.face_attacker()
+			actor.begin_counter()
 			actor.combo = actor.data.combo.size() - 1
 		elif state == State.COMBO:
 			actor.combo = (actor.combo + 1) % actor.data.combo.size()
 		else:
 			actor.combo = 0
-		transition(State.COMBO, actor.data.combo[actor.combo])
+		var key_to_play := actor.data.counter_skill if retaliate and actor.data.counter_skill != &"" else actor.data.combo[actor.combo]
+		transition(State.COMBO, key_to_play)
 		actor.countering = retaliate
 		actor.counter_left = 0
 		return
@@ -205,6 +214,9 @@ func advance(dt: float, direction: int, running: bool) -> void:
 			actor._tick_move(dt, direction, running)
 		State.COMBO, State.SKILL, State.DODGE, State.HURT, State.DEATH:
 			actor._tick_action(dt, direction)
+	# 长按只恢复普通防御，新的防反窗口必须由按下事件开启。
+	if guard_held and state == State.MOVE and actor.height == 0 and actor.lift_speed <= 0 and actor.immune <= 0 and not actor.guard_broken and actor.guard > 0:
+		transition(State.GUARD)
 	if follow_source:
 		follow_age += dt
 		if buffered == follow_slot and follow_ready():

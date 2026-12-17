@@ -160,6 +160,9 @@ func _source(event: InputEvent) -> int:
 func _move_event(event: InputEvent) -> void:
 	if event.is_echo():
 		return
+	if event.is_action_released(&"guard"):
+		_release_guard()
+		return
 	for action: StringName in MOVE_ACTIONS:
 		if event.is_action(action):
 			_move_input(_source(event), MOVE_ACTIONS[action], event.is_pressed())
@@ -168,14 +171,13 @@ func _move_event(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		held_directions.clear()
+		if is_node_ready():
+			_release_guard()
 		last_tap = 0
 		run_direction = 0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
-		return
-	if event.is_action_released(&"guard"):
-		_release_guard()
 		return
 	for action: StringName in hud.keys:
 		if event.is_action_pressed(action):
@@ -222,8 +224,9 @@ func _action_sound(key: StringName) -> void:
 		audio.play(Audio.ULTIMATE if hero.machine.skill_slot == hero.data.ultimate else Audio.SKILL)
 
 func _parried() -> void:
-	_freeze(PARRY_STOP, 4, PARRY_STOP)
-	slow_left = PARRY_SLOW
+	var stop := 0.04 if hero.chain_hits > 0 else PARRY_STOP
+	_freeze(stop, 4, stop)
+	slow_left = 0.15 if hero.chain_hits > 0 else PARRY_SLOW
 	backdrop.modulate = Color("596181")
 	sparks.burst(hero.position + Vector2(hero.facing * 28, -52 - hero.height))
 	audio.play(Audio.PARRY)
@@ -344,7 +347,7 @@ func _physics_process(dt: float) -> void:
 			actors.remove_at(i)
 	hud.refresh(hero, total)
 
-func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool) -> void:
+func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter_hit: bool) -> void:
 	total += damage
 	var reward := chain.record(damage)
 	if not ultimate:
@@ -371,7 +374,6 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultima
 		played_hit = true
 	var anchor := target.global_position
 	var number := Label.new()
-	var counter_hit := effect == Fighter.COUNTER_FX
 	number.text = "反击！%d" % damage if counter_hit else str(damage)
 	if counter_hit:
 		number.add_theme_font_size_override("font_size", 23)

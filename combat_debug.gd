@@ -120,7 +120,7 @@ func clear_frame() -> void:
 
 func _process(_dt: float) -> void:
 	var progress := hero.elapsed / hero.skills[hero.action].duration if hero.action != &"" else 0.0
-	var frame := "骨骼" if hero.rig else "%d/%d" % [hero.body.frame + 1, hero.data.frame_data(hero.motion).count()]
+	var frame := hero.visual.frame_label()
 	info.text = "%s · %s\n帧 %s   进度 %.0f%%\n可取消 %s" % [
 		FighterController.State.keys()[hero.state], hero.motion, frame, progress * 100, "是" if hero.can_cancel() else "否"]
 	if hero.machine.follow_source:

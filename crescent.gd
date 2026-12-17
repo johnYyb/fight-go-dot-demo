@@ -4,6 +4,7 @@ const FX = preload("res://combat_fx.gd")
 var velocity: Vector2
 var damage: int
 var ultimate: bool
+var counter: bool
 var attack_box: AttackBox
 var effect: HitEffectData
 var facing := 1

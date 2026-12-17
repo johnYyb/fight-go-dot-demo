@@ -6,6 +6,9 @@ extends Resource
 @export_range(0.1, 3.0, 0.05) var windup := 0.55
 @export_range(0.1, 3.0, 0.05) var recover := 0.6
 @export var damage := 60
+@export_range(1, 12) var hit_count := 1
+## 相邻两次命中的间隔，包含上一段的挥击时间。
+@export_range(0.2, 3.0, 0.01) var hit_interval := 0.4
 ## 判定距离，从敌人中心向前计算。
 @export var reach := 54.0
 @export var attack_box: AttackBox
@@ -16,4 +19,6 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var weight := 1.0
 
 func valid() -> bool:
+	if hit_count < 1 or hit_count > 12 or (hit_count > 1 and not (hit_interval >= 0.2 and hit_interval <= 3.0)):
+		return false
 	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0 and (not attack_box or attack_box.valid())
