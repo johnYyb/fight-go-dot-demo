@@ -1,0 +1,319 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/parts.png" id="parts"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/coil_back.png" id="coil_back"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/coil_front.png" id="coil_front"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/bloom.png" id="bloom"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/breaker.png" id="breaker"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/arc.png" id="arc"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/water.png" id="water"]
+[ext_resource type="AnimationLibrary" path="res://heroes/tide/library.tres" id="library"]
+
+[node name="Tide" type="Node2D"]
+texture_filter = 1
+
+[node name="CoilBack" type="Sprite2D" parent="."]
+position = Vector2(0, -53)
+visible = false
+texture = ExtResource("coil_back")
+scale = Vector2(0.5, 0.5)
+hframes = 4
+vframes = 4
+
+[node name="Hips" type="Node2D" parent="."]
+position = Vector2(0, -53)
+
+[node name="Far" type="Node2D" parent="Hips"]
+position = Vector2(2, 0)
+modulate = Color(0.82, 0.84, 0.91, 1)
+rotation = -0.4851
+
+[node name="Thigh" type="Sprite2D" parent="Hips/Far"]
+scale = Vector2(0.36, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-17, -7)
+region_enabled = true
+region_rect = Rect2(131, 112, 40, 69)
+region_filter_clip_enabled = true
+visible = false
+
+[node name="Knee" type="Node2D" parent="Hips/Far"]
+position = Vector2(0, 26)
+rotation = 0.49026
+
+[node name="Leg" type="Sprite2D" parent="Hips/Far/Knee"]
+scale = Vector2(0.35, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-19, -8)
+region_enabled = true
+region_rect = Rect2(177, 112, 36, 61)
+region_filter_clip_enabled = true
+visible = false
+
+[node name="Foot" type="Node2D" parent="Hips/Far/Knee"]
+position = Vector2(0, 24)
+rotation = -0.00516
+
+[node name="Stocking" type="Sprite2D" parent="Hips/Far/Knee/Foot"]
+position = Vector2(0, -13)
+scale = Vector2(0.33, 0.52)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-10, 0)
+region_enabled = true
+region_rect = Rect2(187, 146, 22, 27)
+region_filter_clip_enabled = true
+visible = true
+
+[node name="Boot" type="Sprite2D" parent="Hips/Far/Knee/Foot"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-5.21, -1.95)
+region_enabled = true
+region_rect = Rect2(101, 112, 24, 13)
+region_filter_clip_enabled = true
+
+[node name="Near" type="Node2D" parent="Hips"]
+position = Vector2(-2, 0)
+rotation = -0.05913
+
+[node name="Thigh" type="Sprite2D" parent="Hips/Near"]
+scale = Vector2(0.36, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-17, -7)
+region_enabled = true
+region_rect = Rect2(131, 112, 40, 69)
+region_filter_clip_enabled = true
+visible = false
+
+[node name="Knee" type="Node2D" parent="Hips/Near"]
+position = Vector2(0, 26)
+rotation = 0.56056
+
+[node name="Leg" type="Sprite2D" parent="Hips/Near/Knee"]
+scale = Vector2(0.35, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-19, -8)
+region_enabled = true
+region_rect = Rect2(177, 112, 36, 61)
+region_filter_clip_enabled = true
+visible = false
+
+[node name="Foot" type="Node2D" parent="Hips/Near/Knee"]
+position = Vector2(0, 24)
+rotation = -0.50144
+
+[node name="Stocking" type="Sprite2D" parent="Hips/Near/Knee/Foot"]
+position = Vector2(0, -13)
+scale = Vector2(0.33, 0.52)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-10, 0)
+region_enabled = true
+region_rect = Rect2(187, 146, 22, 27)
+region_filter_clip_enabled = true
+visible = true
+
+[node name="Boot" type="Sprite2D" parent="Hips/Near/Knee/Foot"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-5.21, -1.95)
+region_enabled = true
+region_rect = Rect2(101, 112, 24, 13)
+region_filter_clip_enabled = true
+
+[node name="Train" type="Sprite2D" parent="Hips"]
+position = Vector2(-2, 0)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-87.98, -3.18)
+region_enabled = true
+region_rect = Rect2(245, 3, 97, 79)
+region_filter_clip_enabled = true
+visible = false
+rotation = -0.55851
+
+[node name="Skirt" type="Sprite2D" parent="Hips"]
+scale = Vector2(0.52, 0.45)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-52.76, 1.74)
+region_enabled = true
+region_rect = Rect2(145, 3, 94, 103)
+region_filter_clip_enabled = true
+visible = true
+rotation = 0.0
+
+[node name="Chest" type="Node2D" parent="Hips"]
+rotation = 0.15708
+
+[node name="FreeArm" type="Node2D" parent="Hips/Chest"]
+position = Vector2(1, -18)
+modulate = Color(0.74, 0.81, 0.9, 1)
+rotation = 0.85521
+
+[node name="Sleeve" type="Sprite2D" parent="Hips/Chest/FreeArm"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-6.42, -8.13)
+region_enabled = true
+region_rect = Rect2(348, 3, 40, 15)
+region_filter_clip_enabled = true
+
+[node name="Elbow" type="Node2D" parent="Hips/Chest/FreeArm"]
+position = Vector2(14, 0)
+rotation = -1.72788
+
+[node name="Cuff" type="Sprite2D" parent="Hips/Chest/FreeArm/Elbow"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-5.25, -5.46)
+region_enabled = true
+region_rect = Rect2(394, 3, 45, 11)
+region_filter_clip_enabled = true
+
+[node name="Wrist" type="Node2D" parent="Hips/Chest/FreeArm/Elbow"]
+position = Vector2(16, 0)
+
+[node name="Fist" type="Sprite2D" parent="Hips/Chest/FreeArm/Elbow/Wrist"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-8.58, -4.29)
+region_enabled = true
+region_rect = Rect2(445, 3, 16, 10)
+region_filter_clip_enabled = true
+
+[node name="Torso" type="Sprite2D" parent="Hips/Chest"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-22.44, -49.94)
+region_enabled = true
+region_rect = Rect2(63, 3, 38, 52)
+region_filter_clip_enabled = true
+
+[node name="Head" type="Node2D" parent="Hips/Chest"]
+position = Vector2(-3.6, -24)
+rotation = -0.15708
+
+[node name="Tassel" type="Sprite2D" parent="Hips/Chest/Head"]
+position = Vector2(-4, -2)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-11.44, -1.76)
+region_enabled = true
+region_rect = Rect2(43, 3, 14, 9)
+region_filter_clip_enabled = true
+rotation = 0.0
+
+[node name="Profile" type="Sprite2D" parent="Hips/Chest/Head"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-16.06, -29.26)
+region_enabled = true
+region_rect = Rect2(3, 3, 34, 33)
+region_filter_clip_enabled = true
+
+[node name="Sash" type="Sprite2D" parent="Hips"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-15.62, -6.6)
+region_enabled = true
+region_rect = Rect2(107, 3, 32, 14)
+region_filter_clip_enabled = true
+
+[node name="Arm" type="Node2D" parent="Hips/Chest"]
+position = Vector2(-7, -18)
+rotation = 1.79769
+
+[node name="Sleeve" type="Sprite2D" parent="Hips/Chest/Arm"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-6.42, -8.13)
+region_enabled = true
+region_rect = Rect2(348, 3, 40, 15)
+region_filter_clip_enabled = true
+
+[node name="Elbow" type="Node2D" parent="Hips/Chest/Arm"]
+position = Vector2(14, 0)
+rotation = -0.55851
+
+[node name="Cuff" type="Sprite2D" parent="Hips/Chest/Arm/Elbow"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-5.25, -5.46)
+region_enabled = true
+region_rect = Rect2(394, 3, 45, 11)
+region_filter_clip_enabled = true
+
+[node name="Wrist" type="Node2D" parent="Hips/Chest/Arm/Elbow"]
+position = Vector2(16, 0)
+rotation = 0.80285
+
+[node name="Blade" type="Sprite2D" parent="Hips/Chest/Arm/Elbow/Wrist"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-1.58, -7.68)
+region_enabled = true
+region_rect = Rect2(3, 112, 92, 16)
+region_filter_clip_enabled = true
+
+[node name="Fist" type="Sprite2D" parent="Hips/Chest/Arm/Elbow/Wrist"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("parts")
+centered = false
+offset = Vector2(-8.58, -4.29)
+region_enabled = true
+region_rect = Rect2(445, 3, 16, 10)
+region_filter_clip_enabled = true
+
+[node name="CoilFront" type="Sprite2D" parent="."]
+position = Vector2(0, -53)
+visible = false
+texture = ExtResource("coil_front")
+scale = Vector2(0.5, 0.5)
+hframes = 4
+vframes = 4
+
+[node name="Bloom" type="Sprite2D" parent="."]
+position = Vector2(0, -72)
+visible = false
+texture = ExtResource("bloom")
+scale = Vector2(0.5, 0.5)
+
+[node name="Breaker" type="Sprite2D" parent="."]
+position = Vector2(0, -73)
+visible = false
+texture = ExtResource("breaker")
+scale = Vector2(0.5, 0.5)
+
+[node name="Arc" type="Sprite2D" parent="."]
+position = Vector2(51, -53)
+visible = false
+texture = ExtResource("arc")
+scale = Vector2(0.5, 0.5)
+
+[node name="Foam" type="Sprite2D" parent="."]
+position = Vector2(64, -52)
+visible = false
+texture = ExtResource("water")
+scale = Vector2(0.5, 0.5)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": ExtResource("library")}

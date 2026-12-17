@@ -325,7 +325,7 @@ func _physics_process(dt: float) -> void:
 	played_hit = false
 	chain.tick(dt)
 	if debug_panel:
-		debug_panel.clear_frame()
+		debug_panel.next_frame()
 	var tint: Color = hero.skills[hero.action].screen_tint if hero.action != &"" else Color.WHITE
 	if slow_left > 0:
 		tint = Color("596181")
@@ -368,8 +368,7 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, tier: 
 		zoom_age = 0
 	var direction := signi(push) if push else int(signf(target.global_position.x - hero.global_position.x))
 	if not effect or effect.burst_size > 0:
-		var point := to_local(target.rect().get_center())
-		point.x -= direction * target.size.x * 0.25
+		var point := to_local(hero.last_contact)
 		var scale_factor := clampf(effect.burst_size / 60.0, 0.6, 1.4) if effect else 1.0
 		motion_fx.emit(point, direction, hero.data.accent, scale_factor)
 		if effect:
@@ -382,7 +381,8 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, tier: 
 		audio.play(effect.hit_sound if effect and effect.hit_sound else (Audio.HEAVY if heavy else Audio.HIT))
 		played_hit = true
 	var anchor := target.global_position
-	var number_pos := anchor + Vector2(randf_range(-18, 0), -104)
+	# 按目标高度给血条、名称留空；浮空时避免数字起点进入顶部 HUD。
+	var number_pos := Vector2(anchor.x + randf_range(-18, 0), maxf(80, anchor.y - target.size.y - 56))
 	# 连续快速命中同一目标时左右交替，避免数字重叠。
 	if clock - float(target.get_meta(&"number_time", -1.0)) < 0.15:
 		var side := -int(target.get_meta(&"number_side", 1))

@@ -1,5 +1,12 @@
 extends CanvasLayer
 
+const TRACE_STEPS := 6
+
+class Trace:
+	var attacks: Array[Rect2] = []
+	var circles: Array[bool] = []
+	var contacts: Array[Vector2] = []
+
 var hero: FighterController
 var paused := false
 var stop_ai := false
@@ -10,10 +17,10 @@ var subframe := 0
 var panel := Panel.new()
 var info := Label.new()
 var overlay := Node2D.new()
-var attacks: Array[Rect2] = []
-var circles: Array[bool] = []
+var traces: Array[Trace] = []
 var show_attack: CheckBox
 var show_hurt: CheckBox
+var show_trace: CheckBox
 var life: CheckBox
 var rage: CheckBox
 var cooldown: CheckBox
@@ -36,6 +43,7 @@ func setup(fighter: FighterController) -> void:
 	add_child(overlay)
 	overlay.draw.connect(_draw_boxes)
 	hero.attack_region.connect(_capture)
+	hero.hit.connect(_contact)
 	panel.size = Vector2(184, 221)
 	panel.position = Vector2(450, 68)
 	var style := StyleBoxFlat.new()
@@ -48,6 +56,8 @@ func setup(fighter: FighterController) -> void:
 	show_hurt = _button("受击框", 92, 29, 86, true)
 	show_attack.button_pressed = true
 	show_hurt.button_pressed = true
+	show_trace = _button("轨迹 · 黄点为命中位置", 4, 195, 176, true)
+	show_trace.button_pressed = true
 	life = _button("无限生命", 4, 52, 86, true)
 	rage = _button("无限怒气", 92, 52, 86, true)
 	cooldown = _button("无冷却", 4, 75, 86, true)
@@ -79,10 +89,10 @@ func _input(event: InputEvent) -> void:
 		return
 	visible = not visible
 	set_process(visible)
+	clear_frame()
 	if not visible:
 		set_paused(false)
 		command = &""
-		clear_frame()
 	apply_options()
 	get_viewport().set_input_as_handled()
 
@@ -111,12 +121,25 @@ func advance() -> bool:
 
 func _capture(area: Rect2, circle: bool) -> void:
 	if visible:
-		attacks.append(area)
-		circles.append(circle)
+		traces[-1].attacks.append(area)
+		traces[-1].circles.append(circle)
+
+func _contact(_target: Hurtbox, _damage: int, _push: int) -> void:
+	if visible:
+		traces[-1].contacts.append(hero.last_contact)
 
 func clear_frame() -> void:
-	attacks.clear()
-	circles.clear()
+	traces.clear()
+	next_frame()
+
+func next_frame() -> void:
+	if not visible:
+		return
+	var trace := traces.pop_front() as Trace if traces.size() == TRACE_STEPS else Trace.new()
+	trace.attacks.clear()
+	trace.circles.clear()
+	trace.contacts.clear()
+	traces.append(trace)
 
 func _process(_dt: float) -> void:
 	var progress := hero.elapsed / hero.skills[hero.action].duration if hero.action != &"" else 0.0
@@ -134,9 +157,20 @@ func _draw_boxes() -> void:
 		for box: Hurtbox in get_tree().get_nodes_in_group(Hurtbox.GROUP):
 			overlay.draw_rect(box.rect(), Color("5dffc8"), false, 1.5)
 	if show_attack.button_pressed:
-		for i in attacks.size():
-			var area := attacks[i]
-			if circles[i]:
-				overlay.draw_circle(area.get_center(), area.size.x / 2, Color("ff605c"), false, 2)
-			else:
-				overlay.draw_rect(area, Color("ff605c"), false, 2)
+		for step_index in traces.size():
+			var age := traces.size() - 1 - step_index
+			if age > 0 and not show_trace.button_pressed:
+				continue
+			var trace := traces[step_index]
+			var color := Color("ff605c")
+			if age > 0:
+				color.a = 0.45 * (1.0 - float(age) / TRACE_STEPS)
+			for i in trace.attacks.size():
+				var area := trace.attacks[i]
+				if trace.circles[i]:
+					overlay.draw_circle(area.get_center(), area.size.x / 2, color, false, 2)
+				else:
+					overlay.draw_rect(area, color, false, 2)
+			for point in trace.contacts:
+				overlay.draw_circle(point, 4, Color.BLACK)
+				overlay.draw_circle(point, 3, Color.YELLOW)

@@ -21,6 +21,9 @@ enum Kind { DASH, MELEE, PROJECTILE, AREA, RETURNING_DISC, STEER, OFFSET, VOLLEY
 @export var move_scale := 0.65
 @export_group("弹道")
 @export_enum("horizontal", "vertical") var style := "horizontal"
+## 自定义弹体以贴图中心为原点，替代默认剑气和花瓣。
+@export var projectile_texture: Texture2D
+@export var projectile_origin := Vector2(18, -53)
 @export var landings: Array[int] = []
 @export var interval := 0.09
 @export var recoil := Vector2.ZERO
@@ -37,6 +40,8 @@ func valid(contact: float, active_end: float, cancel_from: float) -> bool:
 	var first := contact if start == -1 else start
 	var last := active_end if end == -1 else end
 	if first < 0 or first > cancel_from or damage_scale < 0 or kind not in Kind.values():
+		return false
+	if kind in [Kind.PROJECTILE, Kind.VOLLEY] and not projectile_origin.is_finite():
 		return false
 	if kind == Kind.PROJECTILE:
 		return style in ["horizontal", "vertical"]

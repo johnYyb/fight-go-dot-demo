@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=42 format=3]
+[gd_resource type="Resource" load_steps=49 format=3]
 
 [ext_resource type="Resource" path="res://assets/effects/light.tres" id="light_fx"]
 [ext_resource type="Resource" path="res://assets/effects/finisher.tres" id="finish_fx"]
@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_cutin.png" id="portrait"]
 
 [ext_resource type="Script" path="res://skill_event.gd" id="event"]
+[ext_resource type="Script" path="res://attack_box.gd" id="box"]
 
 [ext_resource type="Script" path="res://category_data.gd" id="1_rkljd"]
 [ext_resource type="Resource" path="res://categories/melee.tres" id="2_aiwmw"]
@@ -22,8 +23,15 @@
 [ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_barrage.png" id="10_2pqgl"]
 [ext_resource type="Texture2D" path="res://heroes/sword/assets/sword_icon_attack.png" id="11_mtnyd"]
 
+[sub_resource type="Resource" id="HighCut"]
+script = ExtResource("box")
+center = Vector2(37.5, -51)
+size = Vector2(75, 80)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -77, 78, 63), 1.0: Rect2(0, -59, 70, 56)})
+
 [sub_resource type="Resource" id="Resource_wadw8"]
 script = ExtResource("6_07v1b")
+attack_box = SubResource("HighCut")
 duration = 0.22
 contact = 0.30
 active_end = 0.54
@@ -34,8 +42,15 @@ hit_effect = ExtResource("light_fx")
 trail = 3
 reach = 75.0
 
+[sub_resource type="Resource" id="LowCut"]
+script = ExtResource("box")
+center = Vector2(40, -37)
+size = Vector2(80, 60)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -81, 83, 64), 1.0: Rect2(0, -96, 72, 58)})
+
 [sub_resource type="Resource" id="Resource_il0hr"]
 script = ExtResource("6_07v1b")
+attack_box = SubResource("LowCut")
 trail = 2
 duration = 0.26
 contact = 0.32
@@ -47,8 +62,15 @@ hit_effect = ExtResource("light_fx")
 ratio = 1.2
 reach = 80.0
 
+[sub_resource type="Resource" id="PiercingCut"]
+script = ExtResource("box")
+center = Vector2(47.5, -49)
+size = Vector2(95, 44)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -73, 98, 48), 1.0: Rect2(0, -68, 78, 40)})
+
 [sub_resource type="Resource" id="Resource_7dsho"]
 script = ExtResource("6_07v1b")
+attack_box = SubResource("PiercingCut")
 trail = 4
 duration = 0.39
 contact = 0.43
@@ -70,14 +92,26 @@ active_end = 1.0
 cancel_from = 1.0
 distance = 112.0
 
+[sub_resource type="Resource" id="HorizontalBox"]
+script = ExtResource("box")
+center = Vector2(-30, 0)
+size = Vector2(68, 38)
+
 [sub_resource type="Resource" id="HorizontalWave"]
 script = ExtResource("event")
 kind = 2
+attack_box = SubResource("HorizontalBox")
+
+[sub_resource type="Resource" id="VerticalBox"]
+script = ExtResource("box")
+center = Vector2(-10, 0)
+size = Vector2(48, 96)
 
 [sub_resource type="Resource" id="VerticalWave"]
 script = ExtResource("event")
 kind = 2
 style = "vertical"
+attack_box = SubResource("VerticalBox")
 
 [sub_resource type="Resource" id="Resource_qqklv"]
 script = ExtResource("6_07v1b")
@@ -155,9 +189,15 @@ start = 0.02403846153846154
 end = 0.16826923076923075
 offset = Vector2(-14, -106)
 
+[sub_resource type="Resource" id="VolleyBox"]
+script = ExtResource("box")
+center = Vector2(0, 0)
+size = Vector2(36, 36)
+
 [sub_resource type="Resource" id="Volley"]
 script = ExtResource("event")
 kind = 7
+attack_box = SubResource("VolleyBox")
 landings = Array[int]([340, 78, 255, 145, 390, 42, 205, 110])
 interval = 0.09
 recoil = Vector2(-4, -5)
@@ -207,7 +247,7 @@ active_end = 0.798076923076923
 cancel_from = 0.798076923076923
 ratio = 1.2
 speed = 800.0
-reach = 112.0
+reach = 96.0
 
 [sub_resource type="Resource" id="Resource_yhuqo"]
 script = ExtResource("6_07v1b")

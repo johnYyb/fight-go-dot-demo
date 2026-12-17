@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=96 format=3]
+[gd_resource type="Resource" load_steps=105 format=3]
 
 [ext_resource type="Texture2D" path="res://heroes/shade/assets/guard_start.png" id="guard_start"]
 [ext_resource type="Texture2D" path="res://heroes/shade/assets/guard.png" id="guard"]
@@ -122,11 +122,13 @@ columns = 8
 script = ExtResource("clip")
 texture = ExtResource("dash1")
 columns = 7
+frame_durations = Array[float]([0.03, 0.05, 0.064, 0.076, 0.06, 0.05, 0.05])
 
 [sub_resource type="Resource" id="Dash2"]
 script = ExtResource("clip")
 texture = ExtResource("dash2")
 columns = 7
+frame_durations = Array[float]([0.03, 0.055, 0.067, 0.078, 0.06, 0.055, 0.055])
 
 [sub_resource type="Resource" id="Dash3"]
 script = ExtResource("clip")
@@ -152,8 +154,15 @@ script = ExtResource("skill")
 title = "普攻"
 icon = ExtResource("attack_icon")
 
+[sub_resource type="Resource" id="QuickBox"]
+script = ExtResource("box")
+center = Vector2(34, -46)
+size = Vector2(68, 72)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -72, 70, 58), 1.0: Rect2(0, -57, 61, 48)})
+
 [sub_resource type="Resource" id="Cut1"]
 script = ExtResource("skill")
+attack_box = SubResource("QuickBox")
 duration = 0.16
 contact = 0.31
 active_end = 0.56
@@ -175,8 +184,21 @@ hit_flash = 0.055
 burst_size = 48.0
 knockback = 0
 
+[sub_resource type="Resource" id="TwinUp"]
+script = ExtResource("box")
+center = Vector2(36, -36)
+size = Vector2(72, 54)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -88, 74, 58)})
+
+[sub_resource type="Resource" id="TwinDown"]
+script = ExtResource("box")
+center = Vector2(36, -60)
+size = Vector2(72, 56)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -64, 70, 56)})
+
 [sub_resource type="Resource" id="TwinFirst"]
 script = ExtResource("event")
+attack_box = SubResource("TwinUp")
 start = 0.3
 end = 0.48
 damage_scale = 0.5
@@ -184,6 +206,7 @@ hit_effect = SubResource("QuickHit")
 
 [sub_resource type="Resource" id="TwinLast"]
 script = ExtResource("event")
+attack_box = SubResource("TwinDown")
 start = 0.55
 end = 0.7
 damage_scale = 0.5
@@ -202,8 +225,15 @@ ratio = 0.9
 reach = 72.0
 distance = 14.0
 
+[sub_resource type="Resource" id="StabBox"]
+script = ExtResource("box")
+center = Vector2(40.5, -52)
+size = Vector2(81, 46)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -76, 84, 48), 1.0: Rect2(0, -70, 74, 44)})
+
 [sub_resource type="Resource" id="Cut3"]
 script = ExtResource("skill")
+attack_box = SubResource("StabBox")
 duration = 0.245
 contact = 0.33
 active_end = 0.57
@@ -217,8 +247,15 @@ reach = 81.0
 distance = 19.0
 push = 9
 
+[sub_resource type="Resource" id="SweepBox"]
+script = ExtResource("box")
+center = Vector2(42.5, -58)
+size = Vector2(85, 62)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -76, 88, 66), 1.0: Rect2(0, -60, 77, 54)})
+
 [sub_resource type="Resource" id="Cut4"]
 script = ExtResource("skill")
+attack_box = SubResource("SweepBox")
 windup_pixels = 9.0
 duration = 0.36
 guard_cancel_from = 0.54
@@ -350,8 +387,21 @@ push = 38
 attack_box = SubResource("DiveBox")
 hit_effect = SubResource("Slam")
 
+[sub_resource type="Resource" id="RushBox"]
+script = ExtResource("box")
+center = Vector2(34, -52)
+size = Vector2(68, 56)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -60, 64, 52)})
+
+[sub_resource type="Resource" id="LaunchBox"]
+script = ExtResource("box")
+center = Vector2(34, -36)
+size = Vector2(68, 64)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -104, 68, 68)})
+
 [sub_resource type="Resource" id="Rush1"]
 script = ExtResource("skill")
+attack_box = SubResource("RushBox")
 title = "逐影"
 icon = ExtResource("dash_icon")
 timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("Slice")])
@@ -360,13 +410,14 @@ cooldown = 3.0
 contact = 0.38
 active_end = 0.6
 ratio = 1.4
-reach = 84.0
+reach = 68.0
 follow_up = &"dash2"
 follow_open = 0.26
 follow_close = 1.0
 
 [sub_resource type="Resource" id="Rush2"]
 script = ExtResource("skill")
+attack_box = SubResource("LaunchBox")
 title = "挑月"
 heavy = true
 hit_effect = SubResource("Launcher")
@@ -375,7 +426,7 @@ duration = 0.4
 contact = 0.38
 active_end = 0.6
 ratio = 1.6
-reach = 84.0
+reach = 68.0
 follow_up = &"dash3"
 follow_open = 0.28
 follow_close = 2.4
@@ -446,8 +497,21 @@ end = 0.31
 travel = 158.0
 stop_gap = 42.0
 
+[sub_resource type="Resource" id="FallingDiagonal"]
+script = ExtResource("box")
+center = Vector2(46, -62)
+size = Vector2(92, 72)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -70, 92, 70)})
+
+[sub_resource type="Resource" id="RisingDiagonal"]
+script = ExtResource("box")
+center = Vector2(46, -35)
+size = Vector2(92, 70)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -98, 92, 72)})
+
 [sub_resource type="Resource" id="FirstDiagonal"]
 script = ExtResource("event")
+attack_box = SubResource("FallingDiagonal")
 kind = 1
 start = 0.3125
 end = 0.46
@@ -463,6 +527,7 @@ burst_size = 124.0
 
 [sub_resource type="Resource" id="SecondDiagonal"]
 script = ExtResource("event")
+attack_box = SubResource("RisingDiagonal")
 hit_effect = SubResource("Finisher")
 kind = 1
 start = 0.5
@@ -482,7 +547,7 @@ active_end = 0.73
 cancel_from = 0.83
 invulnerable = true
 screen_tint = Color(0.2, 0.34, 0.5, 1)
-reach = 108.0
+reach = 92.0
 ratio = 10.0
 
 [resource]

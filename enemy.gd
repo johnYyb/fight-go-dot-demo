@@ -50,19 +50,36 @@ var walking := false
 ## 英雄本步伤害结算后创建，敌人依次行动时仍读取目标的实时位置。
 class CombatFrame:
 	var enemies: Array[Node]
-	var attackers := 0
+	var attackers: Array[Enemy] = []
+	var lineup: Array[Vector2] = []
+	var order: Dictionary[Node, int] = {}
 	var by_team: Dictionary[int, Array] = {}
 
 	func _init(tree: SceneTree) -> void:
 		enemies = tree.get_nodes_in_group(Enemy.GROUP)
 		for enemy: Enemy in enemies:
 			if enemy.is_attacking():
-				attackers += 1
+				attackers.append(enemy)
 
 	func targets(enemy: Enemy) -> Array[Hurtbox]:
 		if not by_team.has(enemy.team):
 			by_team[enemy.team] = Hurtbox.opponents(enemy.get_tree(), enemy.team)
 		return by_team[enemy.team]
+
+	# 只在需要排队时建立一次左右顺序，重合时按入场顺序稳定分开。
+	func ahead(enemy: Enemy) -> Enemy:
+		if enemies.size() < 2:
+			return null
+		if lineup.is_empty():
+			lineup.resize(enemies.size())
+			for i in enemies.size():
+				var unit: Enemy = enemies[i]
+				lineup[i] = Vector2(unit.position.x, i)
+			lineup.sort()
+			for i in lineup.size():
+				order[enemies[int(lineup[i].y)]] = i
+		var index := order[enemy] + enemy.facing
+		return enemies[int(lineup[index].y)] if index >= 0 and index < lineup.size() else null
 
 static func make(config: Data) -> Enemy:
 	var enemy := Enemy.new()
@@ -131,18 +148,33 @@ func _walk(direction: float, dt: float, speed_scale := 1.0) -> void:
 	walking = position.x != start
 	walk_time += dt * speed_scale
 
-func _separate(dt: float, enemies: Array[Node]) -> void:
-	var pos := position
-	var spacing := 26 * data.body_scale
-	for other: Enemy in enemies:
-		if other == self or not other.is_alive():
-			continue
-		var apart := pos.x - other.position.x
-		if absf(apart) < spacing:
-			var side := signf(apart) if apart != 0 else (1.0 if get_instance_id() > other.get_instance_id() else -1.0)
-			pos.x = clampf(pos.x + side * 45 * dt, bounds.x, bounds.y)
-	if position.x != pos.x:
-		position = pos
+func _approach(dt: float, frame: CombatFrame, distance: float) -> void:
+	var reach := next_attack.reach * data.approach_ratio
+	var ready := cooldown <= 0 and frame.attackers.size() < max_attackers
+	var minimum := 0.0
+	for other in frame.attackers:
+		var gap := (other.position.x - position.x) * facing
+		var spacing := 13.0 * (data.body_scale + other.data.body_scale)
+		if gap <= distance and gap > -spacing:
+			minimum = maxf(minimum, distance - gap + spacing)
+	if ready and distance <= reach and distance >= minimum:
+		attack = next_attack
+		cast_id += 1
+		hit_index = 0
+		unblockable = attack.unblockable
+		_enter(&"windup")
+		return
+	if not ready or minimum > reach:
+		var front := frame.ahead(self)
+		if front:
+			var gap := (front.position.x - position.x) * facing
+			if gap < distance:
+				minimum = maxf(minimum, distance - gap + 13.0 * (data.body_scale + front.data.body_scale))
+		minimum = maxf(minimum, next_attack.reach * data.backoff_ratio)
+	if distance < minimum:
+		_walk(-facing, minf(dt, (minimum - distance) / (data.speed * 0.6)), 0.6)
+	elif distance > reach and distance > minimum:
+		_walk(facing, minf(dt, (distance - minimum) / data.speed))
 
 func tick(dt: float, frame: CombatFrame = null) -> void:
 	state_time += dt
@@ -196,18 +228,8 @@ func tick(dt: float, frame: CombatFrame = null) -> void:
 			walking = false
 			if not target:
 				_enter(&"idle")
-			elif distance > next_attack.reach * data.approach_ratio:
-				_walk(facing, dt)
-			elif cooldown <= 0 and frame.attackers < max_attackers:
-				attack = next_attack
-				cast_id += 1
-				hit_index = 0
-				unblockable = attack.unblockable
-				_enter(&"windup")
-			elif distance < next_attack.reach * data.backoff_ratio:
-				_walk(-facing, dt, 0.6)
 			else:
-				_separate(dt, frame.enemies)
+				_approach(dt, frame, distance)
 		&"windup":
 			if state_time >= _windup_time():
 				_strike(frame)
@@ -230,7 +252,11 @@ func tick(dt: float, frame: CombatFrame = null) -> void:
 		&"hurt":
 			if state_time >= stun:
 				_enter(&"idle")
-	frame.attackers += int(is_attacking()) - int(was_attacking)
+	if was_attacking != is_attacking():
+		if was_attacking:
+			frame.attackers.erase(self)
+		else:
+			frame.attackers.append(self)
 	queue_redraw()
 
 func _windup_time() -> float:

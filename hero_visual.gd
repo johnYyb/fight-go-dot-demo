@@ -25,7 +25,7 @@ func setup(hero: Hero, in_lobby := false, facing := 1) -> void:
 			if preview:
 				position = Vector2(71, 96)
 				var idle := data.frame_data(&"idle")
-				scale = Vector2.ONE * (190.0 * idle.rows / idle.texture.get_height())
+				scale = Vector2.ONE * (190.0 * idle.rows / idle.texture.get_height() / idle.scale)
 		Hero.AnimationMode.SKELETON:
 			rig = data.create_rig()
 			rig.echo_color = data.accent
@@ -72,6 +72,10 @@ func locomotion(dt: float, facing: int, pace: float, travel: float, height: floa
 		return
 	if height > 0:
 		key = &"jump" if player and data.animation_library.has_animation(&"jump") else &"run"
+		if player and lift < 0 and data.animation_library.has_animation(&"fall"):
+			key = &"fall"
+	elif player and pace > 0 and pace < 1 and data.animation_library.has_animation(&"walk"):
+		key = &"walk"
 	if motion != key:
 		clock = 0.0
 	else:
@@ -196,6 +200,10 @@ func action(key: StringName, dt: float, elapsed: float, facing: int, height: flo
 		var span := skill.clip_range(t)
 		var progress := clampf(inverse_lerp(span.x, span.y, t), 0, 1)
 		_sample(progress * data.animation_library.get_animation(motion).length, facing, origin)
+		if preview and skill.preview_bounds.has_area():
+			var bounds := skill.preview_bounds
+			scale = Vector2(facing, 1) * minf(140.0 / bounds.size.x, 170.0 / bounds.size.y)
+			position = Vector2(71, 86) - bounds.get_center() * scale
 	else:
 		var clip := data.frame_data(motion)
 		var zoom := 1.0
@@ -203,6 +211,14 @@ func action(key: StringName, dt: float, elapsed: float, facing: int, height: flo
 			body.rotation = facing * TAU * roll
 			zoom -= 0.32 * sin(PI * t)
 		var center := Vector2.ZERO if preview else Vector2(data.sprite_offset.x, data.sprite_offset.y * zoom) + origin
+		if preview:
+			var idle := data.frame_data(&"idle")
+			var cell := clip.texture.get_size() * clip.scale / Vector2(clip.columns, clip.rows)
+			var idle_width := idle.texture.get_width() * idle.scale / idle.columns
+			if cell.x > idle_width or cell.y * scale.y > 190.01:
+				zoom = minf(1.0, 140.0 / (cell.x * scale.x))
+				zoom = minf(zoom, 170.0 / (cell.y * scale.y))
+				center.y = 80.0 / scale.y - (cell.y / 2 + clip.offset.y) * zoom
 		clip.apply(body, skill.frame_at(t, clip), center, facing, zoom)
 
 func _sample(seconds: float, facing: int, origin: Vector2) -> void:

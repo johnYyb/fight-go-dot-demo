@@ -28,4 +28,4 @@ func valid() -> bool:
 		return false
 	if hit_count < 1 or hit_count > 12 or (hit_count > 1 and not (hit_interval >= 0.2 and hit_interval <= 3.0)):
 		return false
-	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0 and (not attack_box or attack_box.valid())
+	return windup > 0 and recover > 0 and damage > 0 and reach > 0 and weight > 0 and (not attack_box or (attack_box.valid() and attack_box.keyframes.is_empty()))

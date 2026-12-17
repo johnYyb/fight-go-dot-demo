@@ -255,9 +255,12 @@ func advance(dt: float, direction: int, running: bool) -> void:
 			actor._tick_move(dt, direction, running)
 		State.COMBO, State.SKILL, State.DODGE, State.HURT, State.DEATH:
 			actor._tick_action(dt, direction)
-	# 长按只恢复普通防御，新的防反窗口必须由按下事件开启。
+	# 动作结束的同一步先消费新按下的防御，不能让长按恢复吞掉防反窗口。
 	if guard_held and state == State.MOVE and actor.height == 0 and actor.lift_speed <= 0 and actor.immune <= 0 and not actor.guard_broken and actor.guard > 0:
-		transition(State.GUARD)
+		if buffered == &"guard":
+			_consume_buffer()
+		else:
+			transition(State.GUARD)
 	if follow_source:
 		follow_age += dt
 		if buffered == follow_slot and follow_ready():

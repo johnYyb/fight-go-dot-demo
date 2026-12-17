@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=49 format=3]
+[gd_resource type="Resource" load_steps=55 format=3]
 
 [ext_resource type="Resource" path="res://assets/effects/quick.tres" id="quick_fx"]
 [ext_resource type="Resource" path="res://assets/effects/light.tres" id="light_fx"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://hero_data.gd" id="hero"]
 [ext_resource type="Script" path="res://skill_data.gd" id="skill"]
 [ext_resource type="Script" path="res://skill_event.gd" id="event"]
+[ext_resource type="Script" path="res://attack_box.gd" id="box"]
 [ext_resource type="Script" path="res://hit_effect_data.gd" id="effect"]
 [ext_resource type="Script" path="res://cutin_data.gd" id="cutin"]
 [ext_resource type="Script" path="res://category_data.gd" id="category"]
@@ -48,8 +49,15 @@ script = ExtResource("skill")
 title = "普攻"
 icon = ExtResource("basic")
 
+[sub_resource type="Resource" id="DrawBox"]
+script = ExtResource("box")
+center = Vector2(40.5, -46)
+size = Vector2(81, 70)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -75, 84, 62), 1.0: Rect2(0, -65, 75, 52)})
+
 [sub_resource type="Resource" id="Draw"]
 script = ExtResource("skill")
+attack_box = SubResource("DrawBox")
 duration = 0.17
 contact = 0.39
 active_end = 0.6
@@ -62,8 +70,15 @@ reach = 81.0
 trail = 3
 push = 7
 
+[sub_resource type="Resource" id="RiseBox"]
+script = ExtResource("box")
+center = Vector2(40, -36)
+size = Vector2(80, 62)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -82, 83, 68), 1.0: Rect2(0, -100, 75, 62)})
+
 [sub_resource type="Resource" id="Rise"]
 script = ExtResource("skill")
+attack_box = SubResource("RiseBox")
 duration = 0.215
 contact = 0.38
 active_end = 0.58
@@ -77,8 +92,15 @@ distance = 16.0
 trail = 2
 push = 9
 
+[sub_resource type="Resource" id="CleaveBox"]
+script = ExtResource("box")
+center = Vector2(43.5, -62)
+size = Vector2(87, 70)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -76, 90, 74), 1.0: Rect2(0, -56, 78, 56)})
+
 [sub_resource type="Resource" id="Cleave"]
 script = ExtResource("skill")
+attack_box = SubResource("CleaveBox")
 duration = 0.34
 guard_cancel_from = 0.55
 hit_effect = ExtResource("finish_fx")
@@ -146,8 +168,15 @@ end = 0.34
 travel = 152.0
 stop_gap = 37.0
 
+[sub_resource type="Resource" id="WindBox"]
+script = ExtResource("box")
+center = Vector2(35, -54)
+size = Vector2(70, 64)
+keyframes = Dictionary[float, Rect2]({1.0: Rect2(0, -63, 68, 56)})
+
 [sub_resource type="Resource" id="WindCut"]
 script = ExtResource("event")
+attack_box = SubResource("WindBox")
 push = 12
 
 [sub_resource type="Resource" id="Gust"]
@@ -159,7 +188,7 @@ cooldown = 3.0
 contact = 0.34
 active_end = 0.58
 ratio = 1.8
-reach = 86.0
+reach = 70.0
 timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("WindCut")])
 follow_up = &"windfall"
 follow_open = 0.27
@@ -173,8 +202,15 @@ end = 0.42
 travel = 112.0
 stop_gap = 38.0
 
+[sub_resource type="Resource" id="BreakBox"]
+script = ExtResource("box")
+center = Vector2(37, -62)
+size = Vector2(74, 74)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -77, 74, 75), 1.0: Rect2(0, -56, 68, 56)})
+
 [sub_resource type="Resource" id="Break"]
 script = ExtResource("event")
+attack_box = SubResource("BreakBox")
 push = 38
 hit_effect = SubResource("Impact")
 
@@ -186,7 +222,7 @@ animation = &"cleave"
 duration = 0.46
 contact = 0.42
 ratio = 2.6
-reach = 90.0
+reach = 74.0
 timeline = Array[ExtResource("event")]([SubResource("Rush"), SubResource("Break")])
 
 [sub_resource type="Resource" id="Loop"]
@@ -217,7 +253,7 @@ contact = 0.2
 active_end = 0.88
 cancel_from = 0.9
 ratio = 4.0
-reach = 88.0
+reach = 72.0
 allow_air = true
 hover = true
 timeline = Array[ExtResource("event")]([SubResource("Loop"), SubResource("RingEnd")])
@@ -266,7 +302,7 @@ active_end = 0.87
 cancel_from = 0.91
 invulnerable = true
 screen_tint = Color(0.42, 0.21, 0.32, 1)
-reach = 112.0
+reach = 96.0
 ratio = 10.0
 cutin = SubResource("Intro")
 timeline = Array[ExtResource("event")]([SubResource("Approach"), SubResource("Flashes"), SubResource("Sunset")])

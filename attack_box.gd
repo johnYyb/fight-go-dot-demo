@@ -8,17 +8,45 @@ enum Shape { RECTANGLE, CIRCLE }
 @export var center := Vector2(38, -44)
 @export var size := Vector2(76, 68)
 @export var radius := 48.0
+## 近战有效区间内的进度 → 朝右时相对脚底的矩形（左上角、宽高）。0 使用 center 和 size。
+@export var keyframes: Dictionary[float, Rect2] = {}
 
 func valid() -> bool:
 	if not center.is_finite():
 		return false
 	if shape == Shape.CIRCLE:
-		return is_finite(radius) and radius > 0
+		return keyframes.is_empty() and is_finite(radius) and radius > 0
+	var previous := 0.0
+	for at in keyframes:
+		var frame := keyframes[at]
+		if not (previous < at and at <= 1 and frame.is_finite() and frame.has_area()):
+			return false
+		previous = at
 	return shape == Shape.RECTANGLE and size.is_finite() and size.x > 0 and size.y > 0
 
-func bounds(origin: Vector2, facing: int) -> Rect2:
+func bounds(origin: Vector2, facing: int, progress := 0.0) -> Rect2:
 	var extent := Vector2.ONE * radius * 2 if shape == Shape.CIRCLE else size
-	return Rect2(origin + Vector2(center.x * facing, center.y) - extent / 2, extent)
+	var area := Rect2(center - extent / 2, extent)
+	if progress > 0 and not keyframes.is_empty():
+		var previous := 0.0
+		for at in keyframes:
+			var frame := keyframes[at]
+			if progress <= at:
+				var weight := (progress - previous) / (at - previous)
+				area = Rect2(area.position.lerp(frame.position, weight), area.size.lerp(frame.size, weight))
+				break
+			area = frame
+			previous = at
+	if facing < 0:
+		area.position.x = -area.end.x
+	area.position += origin
+	return area
+
+static func contact_point(area: Rect2, circle: bool, target: Rect2) -> Vector2:
+	if circle:
+		return area.get_center().clamp(target.position, target.end)
+	# 扫掠首次接触时交集可能只有一条边，Rect2.intersection 会返回空矩形。
+	return (area.position.max(target.position) + area.end.min(target.end)) * 0.5
 
 static func overlaps(area: Rect2, circle: bool, target: Rect2) -> bool:
 	if not circle:

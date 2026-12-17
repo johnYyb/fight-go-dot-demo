@@ -12,6 +12,8 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export var cutin: Cutin
 ## 留空时使用技能 ID；新技能可复用已有动画。
 @export var animation: StringName
+## 原生动画库在大厅的动作包围框，原点为脚底；留空使用默认预览。
+@export var preview_bounds := Rect2()
 @export var timeline: Array[Event] = []
 @export var loop_frame_seconds := 0.0
 @export_range(0.01, 10, 0.01) var duration := 0.34
@@ -73,6 +75,10 @@ func valid_timeline(has_disc: bool) -> bool:
 	for event in timeline:
 		if not event or not event.valid(contact, active_end, cancel_from):
 			return false
+		if event.kind in [Event.Kind.AREA, Event.Kind.IMPACT, Event.Kind.PROJECTILE, Event.Kind.VOLLEY, Event.Kind.RETURNING_DISC]:
+			var box := event.attack_box if event.attack_box else attack_box
+			if box and not box.keyframes.is_empty():
+				return false
 		if event.kind in [Event.Kind.PROJECTILE, Event.Kind.VOLLEY] and speed <= 0:
 			return false
 		var first := contact if event.start < 0 else event.start

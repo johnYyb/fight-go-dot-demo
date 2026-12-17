@@ -1,0 +1,291 @@
+[gd_resource type="Resource" load_steps=49 format=3]
+
+[ext_resource type="Script" path="res://hero_data.gd" id="hero"]
+[ext_resource type="AnimationLibrary" path="res://heroes/tide/library.tres" id="library"]
+[ext_resource type="PackedScene" path="res://heroes/tide/model.tscn" id="model"]
+[ext_resource type="Script" path="res://skill_data.gd" id="skill"]
+[ext_resource type="Script" path="res://skill_event.gd" id="event"]
+[ext_resource type="Script" path="res://attack_box.gd" id="box"]
+[ext_resource type="Script" path="res://hit_effect_data.gd" id="fx"]
+[ext_resource type="Script" path="res://cutin_data.gd" id="intro"]
+[ext_resource type="Script" path="res://category_data.gd" id="tag"]
+[ext_resource type="Resource" path="res://categories/melee.tres" id="melee"]
+[ext_resource type="Resource" path="res://assets/effects/quick.tres" id="quick"]
+[ext_resource type="Resource" path="res://assets/effects/light.tres" id="light"]
+[ext_resource type="Resource" path="res://assets/effects/finisher.tres" id="heavy"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/portrait.png" id="portrait"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/cutin.png" id="cutin"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/water.png" id="water"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/icon_attack.png" id="icon_attack"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/icon_dodge.png" id="icon_dodge"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/icon_surge.png" id="icon_surge"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/icon_heart.png" id="icon_heart"]
+[ext_resource type="Texture2D" path="res://heroes/tide/assets/icon_ocean.png" id="icon_ocean"]
+
+[sub_resource type="Resource" id="Basic"]
+script = ExtResource("skill")
+title = "普攻"
+icon = ExtResource("icon_attack")
+
+[sub_resource type="Resource" id="CutBox"]
+script = ExtResource("box")
+center = Vector2(45, -50)
+size = Vector2(90, 80)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -80, 102, 63), 1.0: Rect2(0, -53, 89, 47)})
+
+[sub_resource type="Resource" id="Attack1"]
+script = ExtResource("skill")
+preview_bounds = Rect2(-50, -115, 168, 121)
+duration = 0.2
+contact = 0.32
+active_end = 0.58
+move_cancel_from = 0.58
+jump_cancel_from = 0.51
+guard_cancel_from = 0.4
+ratio = 0.9
+reach = 90.0
+attack_box = SubResource("CutBox")
+hit_effect = ExtResource("quick")
+push = 8
+
+[sub_resource type="Resource" id="RiseBox"]
+script = ExtResource("box")
+center = Vector2(46, -34)
+size = Vector2(92, 56)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -82, 102, 70), 1.0: Rect2(0, -97, 87, 58)})
+
+[sub_resource type="Resource" id="Attack2"]
+script = ExtResource("skill")
+duration = 0.24
+contact = 0.375
+active_end = 0.62
+move_cancel_from = 0.62
+guard_cancel_from = 0.45
+ratio = 1.2
+reach = 92.0
+attack_box = SubResource("RiseBox")
+hit_effect = ExtResource("light")
+trail = 2
+push = 11
+
+[sub_resource type="Resource" id="PierceBox"]
+script = ExtResource("box")
+center = Vector2(52, -53)
+size = Vector2(104, 44)
+keyframes = Dictionary[float, Rect2]({0.5: Rect2(0, -76, 106, 48), 1.0: Rect2(0, -70, 80, 42)})
+
+[sub_resource type="Resource" id="Attack3"]
+script = ExtResource("skill")
+duration = 0.36
+contact = 0.38
+guard_cancel_from = 0.55
+ratio = 1.7
+reach = 104.0
+distance = 22.0
+attack_box = SubResource("PierceBox")
+hit_effect = ExtResource("heavy")
+trail = 4
+push = 34
+
+[sub_resource type="Resource" id="Dodge"]
+script = ExtResource("skill")
+preview_bounds = Rect2(-125, -100, 178, 104)
+title = "闪避"
+icon = ExtResource("icon_dodge")
+duration = 0.27
+distance = 112.0
+invulnerable = true
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Stagger"]
+script = ExtResource("skill")
+duration = 0.28
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Fall"]
+script = ExtResource("skill")
+duration = 1.2
+active_end = 1.0
+cancel_from = 1.0
+
+[sub_resource type="Resource" id="Current"]
+script = ExtResource("fx")
+hitstop = 0.016
+shake_strength = 0.8
+shake_duration = 0.03
+hit_flash = 0.06
+hit_stun = 0.18
+knockback = 0
+
+[sub_resource type="Resource" id="Breaker"]
+script = ExtResource("fx")
+hitstop = 0.075
+shake_strength = 3.5
+shake_duration = 0.12
+hit_flash = 0.14
+hit_stun = 0.48
+zoom_percent = 2.5
+
+[sub_resource type="Resource" id="WaterBox"]
+script = ExtResource("box")
+center = Vector2(0, 0)
+size = Vector2(92, 42)
+
+[sub_resource type="Resource" id="First"]
+script = ExtResource("event")
+kind = 2
+start = 0.16666667
+projectile_origin = Vector2(57, -61)
+projectile_texture = ExtResource("water")
+
+[sub_resource type="Resource" id="Second"]
+script = ExtResource("event")
+kind = 2
+start = 0.44444444
+projectile_origin = Vector2(57, -46)
+projectile_texture = ExtResource("water")
+
+[sub_resource type="Resource" id="Third"]
+script = ExtResource("event")
+kind = 2
+start = 0.72222222
+projectile_origin = Vector2(57, -54)
+projectile_texture = ExtResource("water")
+damage_scale = 1.33333333
+hit_effect = SubResource("Breaker")
+push = 28
+heavy = true
+
+[sub_resource type="Resource" id="Surge"]
+script = ExtResource("skill")
+preview_bounds = Rect2(-50, -100, 168, 104)
+title = "连潮"
+icon = ExtResource("icon_surge")
+timeline = Array[ExtResource("event")]([SubResource("First"), SubResource("Second"), SubResource("Third")])
+duration = 0.9
+cooldown = 3.5
+contact = 0.16666667
+active_end = 0.8
+cancel_from = 0.83
+ratio = 1.2
+speed = 560.0
+attack_box = SubResource("WaterBox")
+hit_effect = SubResource("Current")
+
+[sub_resource type="Resource" id="CoilBox"]
+script = ExtResource("box")
+center = Vector2(0, -52)
+size = Vector2(92, 104)
+
+[sub_resource type="Resource" id="Coil"]
+script = ExtResource("event")
+kind = 3
+start = 0.17
+end = 0.66
+count = 6
+damage_scale = 0.4
+attack_box = SubResource("CoilBox")
+hit_effect = SubResource("Current")
+
+[sub_resource type="Resource" id="HeartBox"]
+script = ExtResource("box")
+center = Vector2(0, -62)
+size = Vector2(172, 124)
+
+[sub_resource type="Resource" id="Burst"]
+script = ExtResource("event")
+kind = 3
+start = 0.7
+end = 0.8
+damage_scale = 1.8
+heavy = true
+attack_box = SubResource("HeartBox")
+hit_effect = SubResource("Breaker")
+push = 32
+
+[sub_resource type="Resource" id="Heart"]
+script = ExtResource("skill")
+preview_bounds = Rect2(-118, -148, 236, 164)
+title = "潮心"
+icon = ExtResource("icon_heart")
+timeline = Array[ExtResource("event")]([SubResource("Coil"), SubResource("Burst")])
+duration = 1.5
+cooldown = 5.0
+contact = 0.17
+active_end = 0.8
+cancel_from = 0.84
+
+[sub_resource type="Resource" id="Intro"]
+script = ExtResource("intro")
+title = "沧海 · 归潮"
+portrait = ExtResource("cutin")
+portrait_scale = 0.42
+title_color = Color(0.58, 0.96, 1, 1)
+duration = 0.55
+
+[sub_resource type="Resource" id="Tides"]
+script = ExtResource("event")
+kind = 3
+start = 0.1
+end = 0.74
+count = 8
+damage_scale = 0.9
+hit_effect = SubResource("Current")
+
+[sub_resource type="Resource" id="Crest"]
+script = ExtResource("event")
+kind = 3
+start = 0.76
+end = 0.86
+damage_scale = 3.2
+hit_effect = SubResource("Breaker")
+
+[sub_resource type="Resource" id="OceanBox"]
+script = ExtResource("box")
+center = Vector2(0, -62)
+size = Vector2(208, 124)
+
+[sub_resource type="Resource" id="Ocean"]
+script = ExtResource("skill")
+preview_bounds = Rect2(-133, -156, 266, 174)
+title = "归潮"
+icon = ExtResource("icon_ocean")
+timeline = Array[ExtResource("event")]([SubResource("Tides"), SubResource("Crest")])
+attack_box = SubResource("OceanBox")
+cutin = SubResource("Intro")
+duration = 1.8
+contact = 0.1
+active_end = 0.86
+cancel_from = 0.92
+invulnerable = true
+screen_tint = Color(0.2, 0.52, 0.72, 1)
+
+[resource]
+script = ExtResource("hero")
+id = "tide"
+title = "赫丽贝尔"
+portrait = ExtResource("portrait")
+accent = Color(0.27, 0.89, 1, 1)
+categories = Array[ExtResource("tag")]([ExtResource("melee")])
+animation_mode = 2
+animation_library = ExtResource("library")
+visual_scene = ExtResource("model")
+attack_assist = 8.0
+braking = 8100.0
+turn_boost = 4.0
+skill_one = &"surge"
+skill_two = &"heart"
+ultimate = &"ocean"
+skills = Dictionary[StringName, ExtResource("skill")]({
+&"attack": SubResource("Basic"),
+&"attack1": SubResource("Attack1"),
+&"attack2": SubResource("Attack2"),
+&"attack3": SubResource("Attack3"),
+&"dodge": SubResource("Dodge"),
+&"hurt": SubResource("Stagger"),
+&"death": SubResource("Fall"),
+&"surge": SubResource("Surge"),
+&"heart": SubResource("Heart"),
+&"ocean": SubResource("Ocean")
+})

@@ -83,6 +83,8 @@ func run() -> void:
 	check_resources()
 	check_enemy_combat()
 	check_enemy_footwork()
+	check_group_spacing()
+	check_rejected_hit_fx()
 	check_interrupted_recovery()
 	check_parry_and_unblockable()
 	check_combo_parry()
@@ -92,6 +94,7 @@ func run() -> void:
 	check_boss_phase()
 	check_ultimate_lock()
 	check_delayed_ultimate()
+	check_skill_edges()
 	check_projectile_order()
 	check_last_enemy_trade()
 	check_launch()
@@ -238,6 +241,47 @@ func check_enemy_footwork() -> void:
 	brute.tick(1.0)
 	assert(brute.state == &"recover" and brute.position.x == planted)
 	assert(brute.take_hit(1) and brute.state == &"hurt")
+	shutdown()
+
+func check_group_spacing() -> void:
+	for side in [-1, 1]:
+		boot()
+		hero.position.x = 300
+		hero.debug_invincible = true
+		var group: Array[Enemy] = []
+		for i in 3:
+			group.append(add_enemy(foe(), 300 + side * (80 + i * 30)))
+		for tick in 360:
+			advance(1)
+			for i in group.size():
+				if group[i].is_attacking():
+					for j in i:
+						if group[j].is_attacking():
+							assert(absf(group[i].position.x - group[j].position.x) >= 18)
+		for unit in group:
+			assert(unit.cast_id > 0)
+		shutdown()
+	boot()
+	hero.position.x = 300
+	var left := add_enemy(foe(), 260)
+	var right := add_enemy(foe(), 340)
+	advance(13)
+	assert(left.is_attacking() and right.is_attacking())
+	shutdown()
+
+func check_rejected_hit_fx() -> void:
+	boot(null, "sword")
+	hero.position.x = 260
+	var enemy := add_enemy(foe(), 320)
+	enemy.state = &"spawn"
+	hero.request(&"attack", 1)
+	hero.tick(0.1, 0)
+	assert(arena.total == 0 and hero.effects.sparks_created == 0)
+	hero.tick(0.2, 0)
+	enemy.state = &"idle"
+	hero.request(&"attack", 1)
+	hero.tick(0.1, 0)
+	assert(arena.total > 0 and hero.effects.sparks_created == 1)
 	shutdown()
 
 func check_interrupted_recovery() -> void:
@@ -629,6 +673,28 @@ func check_delayed_ultimate() -> void:
 			break
 	assert(hero.action == custom.ultimate and boss.state == &"hurt")
 	assert(boss.hp < boss.data.max_hp and not boss.hurtbox.controlled)
+	shutdown()
+
+func check_skill_edges() -> void:
+	for facing in [-1, 1]:
+		boot()
+		hero.position.x = 310
+		var boss := add_enemy(foe("warlord"), 310 + facing * 88)
+		var grunt := add_enemy(foe(), 310 - facing * 88)
+		hero.rage = 100
+		hero.request(hero.data.ultimate, facing)
+		hero.tick(0.13, 0)
+		assert(boss.hp == boss.data.max_hp - 80 and boss.hurtbox.controlled)
+		assert(grunt.hp == grunt.data.max_hp and not grunt.hurtbox.controlled)
+		shutdown()
+	boot()
+	hero.position.x = 200
+	var ground := add_enemy(foe(), 380)
+	var high := add_enemy(foe(), 360)
+	high.hurtbox.position.y = -90
+	hero.request(hero.data.skill_two, 1)
+	hero.tick(0.8, 0)
+	assert(ground.hp == 0 and high.hp == high.data.max_hp)
 	shutdown()
 
 func check_projectile_order() -> void:

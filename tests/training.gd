@@ -221,13 +221,19 @@ func run() -> void:
 	check_multi_strikes(shade)
 	check_air_chain(shade)
 	check_attack_boxes(knight)
+	check_moving_boxes(knight)
+	check_projectile_edges(sword)
 	check_projectile_feedback(sword)
 	check_attack_pose(knight, sword)
 	check_combat_debug(knight)
 	check_guard_direction(knight)
-	for index in [knight, sword, shade, liulan]:
+	var tide := heroes.find_custom(func(item): return item.id == "tide")
+	assert(tide >= 0)
+	check_tide(tide)
+	for index in [knight, sword, shade, liulan, tide]:
 		check_combat_weight(index)
 		check_footwork(index)
+		check_dodge_guard(index)
 		check_attack_assist(index)
 		check_guard_animation(index)
 	check_guard_fallback(knight)
@@ -314,6 +320,62 @@ func check_liulan(index: int) -> void:
 	hero.intro._physics_process(0.7)
 	advance(105)
 	assert(not paused and arena.total == 1050 and arena.chain.count == 6 and hero.rage == 0)
+
+func check_tide(index: int) -> void:
+	var hero := arena.hero
+	arena.select_hero(index)
+	hero.tick(1.0 / 60, 1, false)
+	assert(hero.motion == &"walk")
+	hero.tick(1.0 / 60, 1)
+	assert(hero.motion == &"run")
+	hero.request(&"jump", 1)
+	advance(3)
+	assert(hero.motion == &"jump")
+	hero.release_jump()
+	advance(15)
+	assert(hero.height > 0 and hero.motion == &"fall")
+	for facing in [-1, 1]:
+		arena.select_hero(index)
+		hero.position.x = arena.dummy.position.x - facing * 160
+		hero.request(hero.data.skill_one, facing)
+		advance(10)
+		assert(hero.waves.size() == 1 and hero.waves[0].custom_art)
+		assert(hero.waves[0].velocity.x * facing > 0)
+		advance(70)
+		assert(hero.launched == 3 and hero.waves.is_empty())
+		assert(arena.total == 400 and arena.chain.count == 3)
+
+	arena.select_hero(index)
+	hero.position.x = arena.dummy.position.x - 50
+	var outer := arena.spawn_dummy(hero.position.x - 85)
+	hero.request(hero.data.skill_two, 1)
+	for i in 80:
+		advance(1)
+		if arena.chain.count == 6:
+			break
+	assert(arena.total == 240 and outer.hp == outer.MAX_HP)
+	var coil := hero.visual.model.get_node("CoilFront") as Sprite2D
+	var bloom := hero.visual.model.get_node("Bloom") as Sprite2D
+	assert(coil.visible and not bloom.visible)
+	for i in 24:
+		advance(1)
+		if outer.hp < outer.MAX_HP:
+			break
+	assert(bloom.visible and not coil.visible)
+	assert(outer.hp == outer.MAX_HP - 180 and arena.total == 600)
+	advance(45)
+	assert(hero.action == &"" and arena.total == 600 and not bloom.visible)
+	arena.remove_dummy(outer)
+
+	arena.select_hero(index)
+	hero.position.x = arena.dummy.position.x - 50
+	hero.request(hero.data.skill_two, 1)
+	advance(37)
+	var before := arena.total
+	assert(before > 0 and before < 240)
+	hero.request(&"dodge", -1)
+	advance(90)
+	assert(arena.total == before and hero.action == &"")
 
 func check_multi_strikes(index: int) -> void:
 	arena.select_hero(index)
@@ -439,6 +501,63 @@ func check_attack_boxes(knight: int) -> void:
 	hero.tick(skill.duration * skill.contact + 0.001, 1)
 	assert(is_equal_approx(hero.position.x - start, 5) and arena.total == custom.power * 2)
 
+func check_moving_boxes(knight: int) -> void:
+	var hero := arena.hero
+	for facing: int in [-1, 1]:
+		arena.select_hero(knight)
+		var custom := hero.data.duplicate(true) as Roster.Hero
+		var skill := custom.skills[custom.combo[0]]
+		skill.distance = 0
+		var shape := AttackBox.new()
+		shape.center = Vector2(10, -40)
+		shape.size = Vector2(20, 40)
+		shape.keyframes[0.5] = Rect2(0, -70, 76, 60)
+		shape.keyframes[1.0] = Rect2(0, -40, 68, 40)
+		assert(shape.valid())
+		assert(shape.bounds(Vector2.ZERO, facing, 0.25).size == Vector2(48, 50))
+		skill.attack_box = shape
+		var first := skill.contact
+		var last := skill.active_end
+		if facing < 0:
+			var event := Event.new()
+			event.start = 0.1
+			event.end = 0.3
+			skill.timeline.assign([event])
+			first = event.start
+			last = event.end
+		hero.select_hero(custom)
+		hero.position.x = arena.dummy.position.x - facing * 80
+		hero.request(&"attack", facing)
+		hero.tick((first + 0.001) * skill.duration, 0)
+		assert(arena.total == 0)
+		hero.tick((last - first) * skill.duration * 0.5, 0)
+		assert(arena.total == custom.power and arena.dummy.hurtbox.rect().has_point(hero.last_contact))
+		hero.tick((last - first) * skill.duration * 0.5, 0)
+		assert(arena.chain.count == 1)
+		shape.keyframes[0.7] = Rect2(0, -50, 30, 50)
+		assert(not shape.valid())
+
+func check_projectile_edges(sword: int) -> void:
+	var hero := arena.hero
+	for vertical in [false, true]:
+		for inside in [false, true]:
+			arena.select_hero(sword)
+			var top := 101 if vertical else 72
+			arena.dummy.hurtbox.position.y = -top + (2 if inside else -2)
+			var near_edge := arena.dummy.hurtbox.rect().position.x
+			hero.position.x = arena.dummy.position.x - 150
+			hero.request(hero.data.skill_two if vertical else hero.data.skill_one, 1)
+			for i in 45:
+				hero.tick(1.0 / 60, 0)
+			assert(arena.chain.count == (1 if inside else 0))
+			if inside:
+				assert(is_equal_approx(hero.last_contact.x, near_edge))
+	arena.select_hero(sword)
+	hero.position.x = arena.dummy.position.x + 30
+	hero.request(hero.data.skill_one, 1)
+	advance(30)
+	assert(arena.total == 0)
+
 func check_air_chain(shade: int) -> void:
 	arena.select_hero(shade)
 	var hero := arena.hero
@@ -545,8 +664,21 @@ func check_combat_debug(knight: int) -> void:
 	panel.divisor = 2
 	advance(4)
 	assert(is_equal_approx(hero.elapsed, 3.0 / 60))
+	arena.select_hero(knight)
+	hero.position.x = arena.dummy.position.x - 60
+	panel.divisor = 1
+	hero.request(&"attack", 1)
+	advance(5)
+	assert(panel.traces[-1].contacts == [hero.last_contact])
+	var first := panel.traces[-1]
+	advance(1)
+	assert(panel.traces[-1] == first)
+	advance(3)
+	assert(panel.traces.has(first) and panel.traces[-1].attacks != first.attacks)
+	advance(10)
+	assert(panel.traces.all(func(trace): return trace.contacts.is_empty()))
 	panel._input(toggle)
-	assert(not hero.debug_invincible and not panel.visible)
+	assert(not hero.debug_invincible and not panel.visible and panel.traces.is_empty())
 
 func check_pause_keeps_direction() -> void:
 	var hero := arena.hero
@@ -722,6 +854,32 @@ func check_footwork(index: int) -> void:
 	assert(hero.visual.transform.y.x < 0)
 	hero.request(&"guard", -1)
 	assert(hero.guarding and hero.visual.transform.y.is_equal_approx(Vector2.DOWN))
+	hero.release_guard()
+	for side: int in [-1, 1]:
+		hero.position.x = hero.bounds.x if side < 0 else hero.bounds.y
+		for i in 4:
+			hero.tick(dt, side)
+		assert(hero.motion == &"idle" and hero.speed_x == 0)
+		hero.tick(dt, -side)
+		assert(hero.motion == &"run" and hero.speed_x * side < 0)
+
+func check_dodge_guard(index: int) -> void:
+	var hero := arena.hero
+	for released in [false, true]:
+		arena.select_hero(index)
+		hero.settings.auto = false
+		hero.position.x = 180
+		hero.request(&"dodge", 1)
+		hero.tick(hero.skills[&"dodge"].duration - 0.06, 0)
+		hero.request(&"guard", -1)
+		if released:
+			hero.release_guard()
+		advance(4)
+		if released:
+			assert(not hero.guarding and hero.parry_left == 0)
+		else:
+			assert(hero.guarding and hero.facing == -1 and hero.parry_left > 0)
+			assert(not hero.take_hit(50) and hero.counter_left > 0)
 
 func check_landing_input(index: int) -> void:
 	var hero := arena.hero
