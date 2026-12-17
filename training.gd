@@ -2,6 +2,7 @@ extends Node2D
 
 signal back_requested
 signal hero_down
+signal combat_advanced
 const Roster = preload("res://roster.gd")
 const Fighter = preload("res://fighter.gd")
 const HUD = preload("res://hud.gd")
@@ -35,10 +36,11 @@ var selected := 0
 @onready var backdrop: CanvasItem = $Background
 var dummies: Array[Dummy] = []
 ## 每个物理帧会被调用 tick(dt) 的额外对象，例如敌人，顿帧时同样冻结。
-var actors: Array[Node] = []
+var actors: Array[Enemy] = []
 var freeze := 0.0
 var total := 0
 var shake_left := 0.0
+var shake_duration := 0.0
 var shake_strength := 0.0
 var shake_direction := 0
 var zoom_peak := 0.0
@@ -104,7 +106,6 @@ func _ready() -> void:
 		add_child(debug_panel)
 		debug_panel.setup(hero)
 	hero.queue_redraw()
-	hud.refresh(hero, total)
 
 func _hero_defeated() -> void:
 	chain.reset()
@@ -200,6 +201,7 @@ func _freeze(seconds: float, strength: float, duration: float, direction := 0) -
 	hero.hitstop = freeze > 0.000001
 	if duration > 0 and strength > 0:
 		shake_left = maxf(shake_left, duration)
+		shake_duration = shake_left
 		if strength >= shake_strength:
 			shake_direction = direction
 		shake_strength = maxf(shake_strength, strength)
@@ -273,6 +275,7 @@ func select_hero(index: int) -> void:
 	camera.offset = Vector2.ZERO
 	zoom_peak = 0
 	camera.zoom = Vector2.ONE
+	camera.reset_physics_interpolation()
 	for target in dummies:
 		target.reset()
 	hud.refresh(hero, total)
@@ -302,8 +305,9 @@ func _physics_process(dt: float) -> void:
 			shake_strength = 0
 			camera.offset = Vector2.ZERO
 		elif shake_direction:
-			shake_direction = -shake_direction
-			camera.offset = Vector2(shake_direction * shake_strength, -camera.offset.y * 0.5)
+			# 按震屏时长完成一次回弹，不随物理帧率反复翻转方向。
+			var phase := 1.0 - shake_left / shake_duration
+			camera.offset = Vector2(shake_direction * cos(PI * 1.5 * phase), 0.5 * cos(PI * phase)) * shake_strength
 		else:
 			camera.offset = Vector2(-camera.offset.x, randf_range(-shake_strength, shake_strength))
 	clock += dt
@@ -320,7 +324,6 @@ func _physics_process(dt: float) -> void:
 	motion_fx.advance(dt, camera.position.x)
 	played_hit = false
 	chain.tick(dt)
-	hud.refresh_chain(chain)
 	if debug_panel:
 		debug_panel.clear_frame()
 	var tint: Color = hero.skills[hero.action].screen_tint if hero.action != &"" else Color.WHITE
@@ -331,27 +334,31 @@ func _physics_process(dt: float) -> void:
 		target.update_state(dt, hud.counter.button_pressed and not (debug_panel and debug_panel.stop_ai))
 	if freeze > 0:
 		return
+	hero.effects.prepare(self, actors.size() + dummies.size())
 	var direction := _direction()
 	hero.tick(dt, direction, not walking)
 	if debug_panel:
 		debug_panel.apply_options()
 	for target in dummies:
 		target.update_motion(dt)
+	var frame: Enemy.CombatFrame
+	if not actors.is_empty() and not (debug_panel and debug_panel.stop_ai):
+		frame = Enemy.CombatFrame.new(get_tree())
 	for i in range(actors.size() - 1, -1, -1):
-		if is_instance_valid(actors[i]):
-			if not (debug_panel and debug_panel.stop_ai):
-				actors[i].tick(dt)
-		else:
+		if not is_instance_valid(actors[i]):
 			actors.remove_at(i)
+		elif frame:
+			actors[i].tick(dt, frame)
+	combat_advanced.emit()
+	hud.refresh_chain(chain)
 	hud.refresh(hero, total)
 
-func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter_hit: bool) -> void:
+func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, tier: Hurtbox.Tier, counter_hit: bool) -> void:
 	total += damage
 	var reward := chain.record(damage)
-	if not ultimate:
+	if tier != Hurtbox.Tier.ULTIMATE:
 		hero.rage = mini(100, hero.rage + reward)
-	hud.refresh_chain(chain)
-	var heavy := absi(push) >= 30
+	var heavy := tier == Hurtbox.Tier.HEAVY or absi(push) >= 30
 	var zoom := 2.5 if heavy else 0.0
 	if effect and effect.zoom_percent >= 0:
 		zoom = effect.zoom_percent
@@ -366,7 +373,7 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultima
 		var scale_factor := clampf(effect.burst_size / 60.0, 0.6, 1.4) if effect else 1.0
 		motion_fx.emit(point, direction, hero.data.accent, scale_factor)
 		if effect:
-			FX.burst(self, point, Vector2.ONE * effect.burst_size, 0)
+			hero.effects.burst(self, point, Vector2.ONE * effect.burst_size, 0)
 	if effect:
 		_freeze(effect.hitstop, effect.shake_strength, effect.shake_duration, direction)
 	else:
@@ -375,37 +382,19 @@ func _hit(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultima
 		audio.play(effect.hit_sound if effect and effect.hit_sound else (Audio.HEAVY if heavy else Audio.HIT))
 		played_hit = true
 	var anchor := target.global_position
-	var number := Label.new()
-	number.text = "反击！%d" % damage if counter_hit else str(damage)
-	if counter_hit:
-		number.add_theme_font_size_override("font_size", 23)
-	number.position = anchor + Vector2(randf_range(-18, 0), -104)
+	var number_pos := anchor + Vector2(randf_range(-18, 0), -104)
 	# 连续快速命中同一目标时左右交替，避免数字重叠。
 	if clock - float(target.get_meta(&"number_time", -1.0)) < 0.15:
 		var side := -int(target.get_meta(&"number_side", 1))
 		target.set_meta(&"number_side", side)
-		number.position.x = anchor.x - 14 + side * 20
+		number_pos.x = anchor.x - 14 + side * 20
 	target.set_meta(&"number_time", clock)
-	number.add_theme_color_override("font_color", Color("ffdd69"))
-	number.add_theme_constant_override("outline_size", 4)
-	add_child(number)
-	var tween := number.create_tween()
-	tween.tween_property(number, "position:y", number.position.y - 34, 0.5)
-	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.3).set_delay(0.2)
-	tween.tween_callback(number.queue_free)
+	hero.effects.damage_number(self, number_pos, damage, Color("ffdd69"), 34, counter_hit)
 
 func _damaged(amount: int, guarded: bool) -> void:
 	audio.play(Audio.GUARD if guarded else Audio.HURT)
 	if amount > 0:
 		chain.reset()
 		hud.refresh_chain(chain)
-	var number := Label.new()
-	number.text = str(amount)
-	number.position = hero.global_position + Vector2(-8, -112)
-	number.add_theme_color_override("font_color", Color("9ad4ff") if guarded else Color("ff6b6b"))
-	number.add_theme_constant_override("outline_size", 4)
-	add_child(number)
-	var tween := number.create_tween()
-	tween.tween_property(number, "position:y", number.position.y - 30, 0.5)
-	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.3).set_delay(0.2)
-	tween.tween_callback(number.queue_free)
+	var tint := Color("9ad4ff") if guarded else Color("ff6b6b")
+	hero.effects.damage_number(self, hero.global_position + Vector2(-8, -112), amount, tint, 30)

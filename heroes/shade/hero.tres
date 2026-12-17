@@ -84,17 +84,19 @@ frame_durations = Array[float]([0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065,
 script = ExtResource("clip")
 texture = ExtResource("attack1")
 columns = 6
-frame_durations = Array[float]([0.04, 0.05, 0.03, 0.04, 0.04, 0.04])
+frame_durations = Array[float]([0.022, 0.027, 0.024, 0.027, 0.03, 0.03])
 
 [sub_resource type="Resource" id="Attack2"]
 script = ExtResource("clip")
 texture = ExtResource("attack2")
 columns = 6
+frame_durations = Array[float]([0.03, 0.038, 0.058, 0.034, 0.035, 0.035])
 
 [sub_resource type="Resource" id="Attack3"]
 script = ExtResource("clip")
 texture = ExtResource("attack3")
 columns = 7
+frame_durations = Array[float]([0.023, 0.027, 0.03, 0.045, 0.04, 0.04, 0.04])
 
 [sub_resource type="Resource" id="Attack4"]
 script = ExtResource("clip")
@@ -259,6 +261,7 @@ clip = &"attack4"
 
 [sub_resource type="Resource" id="Counter5"]
 script = ExtResource("event")
+heavy = true
 start = 0.8
 end = 0.9
 damage_scale = 0.36
@@ -365,6 +368,7 @@ follow_close = 1.0
 [sub_resource type="Resource" id="Rush2"]
 script = ExtResource("skill")
 title = "挑月"
+heavy = true
 hit_effect = SubResource("Launcher")
 timeline = Array[ExtResource("event")]([SubResource("Step"), SubResource("Slice")])
 duration = 0.4
@@ -379,6 +383,7 @@ follow_close = 2.4
 [sub_resource type="Resource" id="Rush3"]
 script = ExtResource("skill")
 title = "断影"
+heavy = true
 allow_air = true
 dive = true
 timeline = Array[ExtResource("event")]([SubResource("LastStep"), SubResource("Pierce")])

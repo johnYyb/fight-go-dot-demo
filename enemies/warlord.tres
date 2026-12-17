@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="EnemyData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="EnemyData" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://enemy_attack.gd" id="1_8wh7a"]
 [ext_resource type="Script" path="res://enemy_data.gd" id="2_pfbp1"]
+[ext_resource type="Texture2D" path="res://enemies/warlord.png" id="3_sheet"]
 
 [sub_resource type="Resource" id="Resource_7o8d6"]
 script = ExtResource("1_8wh7a")
@@ -15,6 +16,7 @@ weight = 2.0
 [sub_resource type="Resource" id="Resource_aynll"]
 script = ExtResource("1_8wh7a")
 title = "震地"
+heavy = true
 windup = 1.0
 recover = 1.1
 damage = 160
@@ -25,6 +27,7 @@ unblockable = true
 [sub_resource type="Resource" id="TripleStrike"]
 script = ExtResource("1_8wh7a")
 title = "赤岩三连斩"
+phase_two_weight_scale = 3.0
 windup = 0.7
 recover = 0.9
 damage = 55
@@ -40,10 +43,13 @@ title = "赤岩督军"
 max_hp = 3200
 speed = 75.0
 body_scale = 1.6
+sprite_sheet = ExtResource("3_sheet")
 color = Color(0.54901963, 0.18431373, 0.18431373, 1)
 accent = Color(1, 0.72156864, 0.2901961, 1)
 armor = true
 launch_immune = true
 cooldown = 1.0
 show_name = true
+phase_two_at = 0.5
+phase_two_cooldown_scale = 0.65
 attacks = Array[ExtResource("1_8wh7a")]([SubResource("Resource_7o8d6"), SubResource("Resource_aynll"), SubResource("TripleStrike")])

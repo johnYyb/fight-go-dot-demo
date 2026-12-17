@@ -14,6 +14,7 @@ func advance(frames: int) -> void:
 		arena._physics_process(1.0 / 60)
 
 func run() -> void:
+	check_effect_reuse()
 	var heroes := Roster.load_all()
 	var knight := heroes.find_custom(func(hero): return hero.id == "knight")
 	var sword := heroes.find_custom(func(hero): return hero.id == "sword")
@@ -126,7 +127,9 @@ func run() -> void:
 	assert(hero.launched == 8 and hero.motion == &"finish")
 	var before_finish := arena.total
 	assert(before_finish > 550 and before_finish < 1510)
+	assert(arena.dummy.hurtbox.controlled)
 	advance(80)
+	assert(not arena.dummy.hurtbox.controlled)
 	assert(arena.total == before_finish + 450 and hero.rage == 0 and hero.rig.position.y == 0)
 	var after_finish := arena.total
 	assert(not hero.seal.visible and wrist.rotation == 0.0)
@@ -194,6 +197,7 @@ func run() -> void:
 	check_timeline(knight)
 	check_volley(sword)
 	check_ultimate_timing(sword)
+	check_ultimate_interrupt(knight)
 	check_cutin(knight)
 	check_animation_modes(knight, sword)
 	check_frame_clips(knight)
@@ -222,6 +226,7 @@ func run() -> void:
 	check_combat_debug(knight)
 	check_guard_direction(knight)
 	for index in [knight, sword, shade, liulan]:
+		check_combat_weight(index)
 		check_footwork(index)
 		check_attack_assist(index)
 		check_guard_animation(index)
@@ -233,6 +238,31 @@ func run() -> void:
 	await process_frame
 	print("Training checks passed")
 	quit()
+
+func check_effect_reuse() -> void:
+	var parent := Node2D.new()
+	root.add_child(parent)
+	var effects := Arena.FX.new()
+	var previous := get_processed_tweens()
+	effects.damage_number(parent, Vector2.ZERO, 500, Color.YELLOW, 34, true)
+	effects.burst(parent, Vector2.ZERO, Vector2(48, 32), 1.0)
+	effects.petals(parent, Vector2.ZERO, 1, Vector2.UP)
+	var number := parent.get_child(0) as Label
+	var spark := parent.get_child(1) as Sprite2D
+	var petal := parent.get_child(2) as Polygon2D
+	for tween in get_processed_tweens():
+		if not previous.has(tween):
+			tween.custom_step(1.0)
+	assert(not number.visible and not spark.visible and not petal.visible)
+	effects.damage_number(parent, Vector2.ONE, 20, Color.RED, 30)
+	effects.burst(parent, Vector2.ONE, Vector2(128, 64), 0.0)
+	effects.petals(parent, Vector2.ONE, 1, Vector2.LEFT)
+	assert(parent.get_child_count() == 3)
+	assert(number.visible and number.modulate.a == 1 and number.text == "20")
+	assert(not number.has_theme_font_size_override("font_size") and number.get_theme_color("font_color") == Color.RED)
+	assert(spark.visible and spark.modulate.a == 1 and spark.scale == Vector2(0.5, 0.25) and spark.rotation == 0)
+	assert(petal.visible and petal.position == Vector2.ONE and petal.scale == Vector2.ONE)
+	parent.free()
 
 func check_liulan(index: int) -> void:
 	arena.select_hero(index)
@@ -289,8 +319,12 @@ func check_multi_strikes(index: int) -> void:
 	arena.select_hero(index)
 	var hero := arena.hero
 	var damage: Array[int] = []
-	var record := func(_box, amount, _push): damage.append(amount)
-	hero.hit.connect(record)
+	var heavy_hits: Array[int] = []
+	var record := func(_box, amount, _push, _effect, tier, _counter):
+		damage.append(amount)
+		if tier == Hurtbox.Tier.HEAVY:
+			heavy_hits.append(damage.size())
+	hero.impact.connect(record)
 	hero.position.x = arena.dummy.position.x - 55
 	hero.request(&"attack", 1)
 	hero.request(&"attack", 1)
@@ -307,6 +341,7 @@ func check_multi_strikes(index: int) -> void:
 	for automatic in [false, true]:
 		arena.select_hero(index)
 		damage.clear()
+		heavy_hits.clear()
 		hero.settings.auto = automatic
 		hero.position.x = arena.dummy.position.x + 75
 		hero.request(&"guard", -1)
@@ -323,6 +358,7 @@ func check_multi_strikes(index: int) -> void:
 		assert(hero.motion == &"attack4" and hero.countering)
 		advance(25)
 		assert(damage == [80, 80, 80, 80, 180] and arena.total == 500)
+		assert(heavy_hits == [5])
 		assert(hero.counter_left == 0 and not hero.countering)
 	arena.select_hero(index)
 	damage.clear()
@@ -337,7 +373,7 @@ func check_multi_strikes(index: int) -> void:
 	hero.request(&"dodge", -1)
 	advance(55)
 	assert(damage == [80] and not hero.countering)
-	hero.hit.disconnect(record)
+	hero.impact.disconnect(record)
 
 func check_agility(index: int) -> void:
 	arena.select_hero(index)
@@ -376,6 +412,11 @@ func check_attack_boxes(knight: int) -> void:
 	assert(not AttackBox.overlaps(area, true, Rect2(-44, -24, 10, 10)))
 	assert(AttackBox.overlaps(area, true, Rect2(-46, -30, 10, 10)))
 	assert(AttackBox.swept(area, true, Vector2(170, 0), Rect2(42, -36, 10, 10)))
+	# 圆形弹道擦过矩形角：半径 20，纵向间距 12，首次接触时横向距离 16。
+	var corner := Rect2(0, -28, 10, 10)
+	assert(is_equal_approx(AttackBox.sweep_distance(area, true, Vector2(100, 0), corner), 44.0))
+	assert(not AttackBox.swept(area, true, Vector2(43, 0), corner))
+	assert(AttackBox.sweep_distance(area, true, Vector2.ZERO, Rect2(-50, -35, 5, 5)) == 0)
 	var skill := custom.skills[custom.combo[0]]
 	skill.distance = 0
 	skill.attack_box = shape
@@ -626,6 +667,41 @@ func check_attack_assist(index: int) -> void:
 				assert(arena.total == 0 and is_zero_approx(extra))
 	arena.select_hero(index)
 
+func check_combat_weight(index: int) -> void:
+	var hero := arena.hero
+	for facing: int in [-1, 1]:
+		arena.select_hero(index)
+		hero.position.x = arena.dummy.position.x - facing * 60
+		hero.request(&"attack", facing)
+		var skill := hero.skills[hero.action]
+		var contact := skill.duration * skill.contact
+		hero.tick(contact * 0.6, 0)
+		assert(hero.visual.transform.y.x * facing > 0 and arena.total == 0)
+		hero.tick(contact * 0.4 + 0.001, 0)
+		var pose := hero.visual.transform
+		assert(arena.total > 0 and pose.y.x * facing < 0 and pose.y.y < 1)
+		assert(hero.hurtbox.position == Vector2.ZERO)
+		advance(1)
+		assert(hero.visual.transform == pose)
+		advance(25)
+		assert(hero.visual.transform.y.is_equal_approx(Vector2.DOWN))
+		var before := hero.position.x
+		assert(hero.take_hit(30, -24 * facing))
+		assert(hero.position.x == before - 24 * facing and hero.visual.position.x * facing > 0)
+		assert(hero.visual.transform.y.x * facing > 0)
+		advance(10)
+		assert(hero.visual.transform.y.is_equal_approx(Vector2.DOWN) and is_zero_approx(hero.visual.position.x))
+
+	arena.select_hero(index)
+	var custom := hero.data.duplicate() as Roster.Hero
+	custom.combat_weight = 0
+	hero.select_hero(custom)
+	hero.position.x = arena.dummy.position.x - 60
+	hero.request(&"attack", 1)
+	var first := hero.skills[hero.action]
+	hero.tick(first.duration * first.contact + 0.001, 0)
+	assert(arena.total > 0 and hero.visual.transform.y.is_equal_approx(Vector2.DOWN))
+
 func check_footwork(index: int) -> void:
 	arena.select_hero(index)
 	var hero := arena.hero
@@ -764,6 +840,8 @@ func check_hitstop_input(knight: int) -> void:
 	advance(5)
 	assert(hero.hitstop and arena.dummy.hp == 2900)
 	hero.request(&"dodge", -1)
+	hero.cooldowns[hero.data.skill_one] = 1.0
+	hero.request(hero.data.skill_one, 1)
 	assert(hero.action == &"attack1" and hero.pending == &"dodge")
 	advance(2)
 	assert(hero.action == &"attack1")
@@ -787,11 +865,13 @@ func check_follow_up(sword: int) -> void:
 	hero.request(key, -1)
 	advance(9)
 	assert(hero.action == key and not button.disabled)
+	assert(button.text == "…" and arena.hud.captions[&"skill_one"].text.ends_with("月升·2"))
 	button.button_down.emit()
 	advance(6)
 	assert(hero.action == key)
 	advance(1)
 	assert(hero.action == first.follow_up and hero.machine.stage == 2)
+	assert(arena.hud.captions[&"skill_one"].text.ends_with("贯月·3"))
 	advance(32)
 	assert(hero.action == &"" and not button.disabled and hero.waves.back().kind == &"vertical")
 	var x := hero.position.x
@@ -803,6 +883,7 @@ func check_follow_up(sword: int) -> void:
 	advance(18)
 	assert(hero.position.x > x + 60 and hero.waves.back().kind == &"horizontal")
 	assert(button.disabled and hero.machine.follow_source == null)
+	assert(button.text.is_valid_float() and arena.hud.captions[&"skill_one"].text.ends_with("横月"))
 	hero.request(key, 1)
 	assert(hero.action == second.follow_up)
 
@@ -862,9 +943,11 @@ func check_multi_target(knight: int, sword: int) -> void:
 	advance(20)
 	assert(arena.dummy.hp == 2900 and second.hp == 2900 and arena.total == 200)
 	assert(arena.chain.count == 2 and arena.chain.damage == 200)
+	assert(arena.hud.chain_label.text.contains("2 HIT") and arena.hud.chain_label.text.contains("200"))
 	assert(is_equal_approx(hero.position.x, arena.dummy.home_x - 33))
 	arena.select_hero(sword)
 	assert(arena.chain.count == 0 and arena.chain.damage == 0)
+	assert(not arena.hud.chain_label.visible and arena.hud.chain_bar.size.x == 0)
 	hero.position.x = 250
 	hero.request(&"horizontal", 1)
 	advance(60)
@@ -1153,6 +1236,27 @@ func check_ultimate_timing(sword: int) -> void:
 	hero.tick(0.01, 0)
 	assert(arena.total == damage + 450)
 	arena.select_hero(sword)
+
+func check_ultimate_interrupt(index: int) -> void:
+	var hero := arena.hero
+	for interrupt in [&"hurt", &"dodge", &"switch"]:
+		arena.select_hero(index)
+		var custom := hero.data.duplicate(true) as Roster.Hero
+		var skill := custom.skills[custom.ultimate]
+		skill.invulnerable = false
+		skill.dodge_cancel_from = 0.0
+		hero.select_hero(custom)
+		hero.position.x = arena.dummy.position.x - 60
+		hero.rage = 100
+		hero.request(custom.ultimate, 1)
+		advance(16)
+		assert(arena.dummy.hurtbox.controlled)
+		match interrupt:
+			&"hurt": hero.take_hit(10)
+			&"dodge": hero.request(&"dodge", 1)
+			&"switch": hero.select_hero(Roster.heroes[index])
+		assert(not arena.dummy.hurtbox.controlled and hero.action != custom.ultimate)
+	arena.select_hero(index)
 
 func check_cutin(knight: int) -> void:
 	var custom := Roster.heroes[knight].duplicate(true) as Roster.Hero

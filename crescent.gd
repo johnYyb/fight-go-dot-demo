@@ -3,7 +3,11 @@ extends Node2D
 const FX = preload("res://combat_fx.gd")
 var velocity: Vector2
 var damage: int
-var ultimate: bool
+var tier := Hurtbox.Tier.NORMAL
+var cast_id := 0
+var ultimate: bool:
+	get:
+		return tier == Hurtbox.Tier.ULTIMATE
 var counter: bool
 var attack_box: AttackBox
 var effect: HitEffectData
@@ -14,6 +18,7 @@ var blade: Sprite2D
 var age := 0.0
 
 func _init(origin: Vector2, speed: Vector2, style: StringName, amount: int) -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	kind = style
 	position = origin
 	velocity = speed
@@ -28,16 +33,16 @@ func _init(origin: Vector2, speed: Vector2, style: StringName, amount: int) -> v
 	var flare := FX.light(self, FX.STREAK, Vector2(-36, 0), Vector2(90, 20))
 	flare.modulate.a = 0.6
 
-func advance(dt: float) -> void:
+func advance(dt: float, effects: FX) -> void:
 	var last := age
 	age += dt
 	position += velocity * dt
 	blade.rotation = sin(age * 34) * 0.045
 	blade.modulate.a = 0.88 + 0.12 * cos(age * 43)
 	if int(age * 20) != int(last * 20):
-		FX.petals(get_parent(), position - velocity.normalized() * 32, 1, -velocity * 0.035)
+		effects.petals(get_parent(), position - velocity.normalized() * 32, 1, -velocity * 0.035)
 		if kind == &"vertical":
-			FX.burst(get_parent(), position + Vector2(0, 51), Vector2(26, 12), 0)
+			effects.burst(get_parent(), position + Vector2(0, 51), Vector2(26, 12), 0)
 
 func _draw() -> void:
 	var radius := 24.0 if ultimate else 42.0

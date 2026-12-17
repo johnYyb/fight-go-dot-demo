@@ -37,6 +37,8 @@ const RESERVED: Array[StringName] = [&"", &"idle", &"run", &"attack", &"dodge", 
 @export_range(0, 0.2, 0.01) var air_hit_slow := 0.1
 @export var hurtbox_size := Vector2(36, 85)
 @export_group("动画")
+## 出招重心、命中回弹与受击惯性的表现倍率，不影响判定。
+@export_range(0, 1.5, 0.05) var combat_weight := 1.0
 ## FRAMES 读取图集，SKELETON 创建程序骨架，LIBRARY 采样原生动画库。
 @export var animation_mode := AnimationMode.FRAMES
 @export var animation_library: AnimationLibrary
@@ -62,6 +64,8 @@ var _legacy_clips: Dictionary[StringName, Clip] = {}
 @export var skill_one: StringName
 @export var skill_two: StringName
 @export var ultimate: StringName
+## 大招实际命中后定住目标，动作结束或中断时解除。
+@export var ultimate_lock := true
 @export var skills: Dictionary[StringName, Skill] = {}
 @export var input_buffer := 0.15
 @export_group("防反")
@@ -195,6 +199,8 @@ func valid() -> bool:
 		return _fail("生命、防御值、速度和加减速必须大于 0")
 	if hurtbox_size.x <= 0 or hurtbox_size.y <= 0:
 		return _fail("hurtbox_size 必须大于 0")
+	if not (0 <= combat_weight and combat_weight <= 1.5):
+		return _fail("combat_weight 应为 0–1.5")
 	if not (turn_boost >= 1 and turn_boost <= 5 and dodge_burst >= 0 and dodge_burst <= 1):
 		return _fail("turn_boost 应为 1–5，dodge_burst 应为 0–1")
 	if not (1 <= fall_gravity_scale and fall_gravity_scale <= 3 and 0.1 <= jump_cut_ratio and jump_cut_ratio <= 1 and 0 <= attack_inertia and attack_inertia <= 1):

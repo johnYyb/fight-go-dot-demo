@@ -117,6 +117,7 @@ stop_gap = 42.0
 [sub_resource type="Resource" id="MoonFinish"]
 script = ExtResource("6_07v1b")
 title = "贯月"
+heavy = true
 animation = &"attack3"
 timeline = Array[ExtResource("event")]([SubResource("MoonStep"), SubResource("HorizontalWave")])
 duration = 0.62
@@ -127,6 +128,7 @@ speed = 620.0
 [sub_resource type="Resource" id="Resource_qm22e"]
 script = ExtResource("6_07v1b")
 title = "纵月"
+heavy = true
 timeline = Array[ExtResource("event")]([SubResource("VerticalWave")])
 icon = ExtResource("9_n11kd")
 duration = 0.56

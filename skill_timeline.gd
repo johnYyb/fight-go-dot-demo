@@ -30,7 +30,7 @@ func advance(actor: FighterController, skill: Skill, previous: float, t: float, 
 			actor.seal.modulate.a = 1 - smoothstep(first, last, t)
 			if counts[i] == 0:
 				counts[i] = 1
-				FX.petals(actor.get_parent(), actor.position, 18, Vector2(0, -55))
+				actor.effects.petals(actor.get_parent(), actor.position, 18, Vector2(0, -55))
 			continue
 		if t < first:
 			continue
@@ -151,6 +151,6 @@ func _slash(actor: FighterController) -> void:
 
 func _impact(actor: FighterController, skill: Skill, event: Event) -> void:
 	var impact := actor.position + Vector2(actor.facing * 55, -8)
-	FX.burst(actor.get_parent(), impact, Vector2(205, 132), 0)
-	FX.petals(actor.get_parent(), impact, 22, Vector2(actor.facing * 42, -58))
+	actor.effects.burst(actor.get_parent(), impact, Vector2(205, 132), 0)
+	actor.effects.petals(actor.get_parent(), impact, 22, Vector2(actor.facing * 42, -58))
 	_hit_region(actor, skill, event, actor._opponents(), {})

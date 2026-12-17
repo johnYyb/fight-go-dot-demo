@@ -31,6 +31,12 @@ var feedback: Label
 var counter_prompt: Label
 var chain_label: Label
 var chain_bar: ColorRect
+var slot_labels: Dictionary[StringName, String] = {}
+var slot_display: Dictionary[StringName, Vector3i] = {}
+var shown_status := Vector3i(-1, -1, -1)
+var shown_total := -1
+var shown_chain := Vector2i(-1, -1)
+var guard_key: String
 
 ## 输入动作当前绑定的第一个键盘按键名称。
 static func key_label(action: StringName) -> String:
@@ -101,6 +107,8 @@ func _ready() -> void:
 	damage = _label(Vector2(502, 11), "")
 	counter = _button(Rect2(498, 31, 126, 26), "")
 	counter.toggle_mode = true
+	counter.toggled.connect(_counter_toggled)
+	_counter_toggled(counter.button_pressed)
 	_rect(Rect2(0, 294, 640, 66), Color("0b1127df"))
 	left = _button(Rect2(12, 303, 54, 47), key_label(&"move_left") + "  ◀")
 	right = _button(Rect2(72, 303, 54, 47), "▶  " + key_label(&"move_right"))
@@ -110,7 +118,8 @@ func _ready() -> void:
 	jump.tooltip_text = "轻点小跳，按住高跳"
 	jump.button_down.connect(command.emit.bind(&"jump"))
 	jump.button_up.connect(jump_released.emit)
-	guard_button = _button(Rect2(133, 327, 135, 28), key_label(&"guard") + "  防御 / 防反")
+	guard_key = key_label(&"guard")
+	guard_button = _button(Rect2(133, 327, 135, 28), guard_key + "  防御 / 防反")
 	guard_button.button_down.connect(command.emit.bind(&"guard"))
 	guard_button.button_up.connect(guard_released.emit)
 	# 暂停期间也要收到松开事件，否则方向或防御会卡在按下状态。
@@ -124,66 +133,98 @@ func _ready() -> void:
 		slots[action] = slot
 		captions[action] = _label(Vector2(x + 10, 338), "")
 
+func _counter_toggled(enabled: bool) -> void:
+	counter.text = key_label(&"toggle_counter") + "   木桩反击：" + ("开" if enabled else "关")
+
 func select_hero(data: Hero, next: Hero) -> void:
 	selector.text = key_label(&"switch_hero") + "  切换至" + next.title
 	selector.visible = data != next
 	portrait.texture = data.portrait
 	keys = data.bindings()
 	buttons.clear()
+	slot_display.clear()
 	for action: StringName in keys:
 		var key: StringName = keys[action]
 		var b := slots[action]
 		buttons[key] = b
 		b.icon = data.skills[key].icon
-		base_captions[action] = key_label(action) + " " + data.skills[key].title
-		captions[action].text = base_captions[action]
-		captions[action].modulate = Color.WHITE
+		slot_labels[action] = key_label(action)
+		base_captions[action] = slot_labels[action] + " " + data.skills[key].title
+	counter_prompt.text = "完美防反   [ %s ]  强力反击" % slot_labels[&"attack"]
 
 func refresh_chain(chain: Chain) -> void:
+	var current := Vector2i(chain.count, chain.damage)
+	if chain.count > 0 or shown_chain.x != 0:
+		chain_bar.size.x = 140.0 * chain.remaining / Chain.WINDOW
+	if shown_chain == current:
+		return
+	shown_chain = current
 	chain_label.visible = chain.count > 0
-	chain_bar.size.x = 140.0 * chain.remaining / Chain.WINDOW
 	if chain.count > 0:
 		chain_label.text = "%s   %d HIT   ·   %d 伤害" % [chain.rank, chain.count, chain.damage]
 		chain_label.modulate = Color("ffdb73") if chain.count >= 7 else Color("a6f6ff")
 
 func refresh(hero: Fighter, total: int) -> void:
-	hp.size.x = 150.0 * hero.hp / hero.data.max_hp
-	guard_bar.size.x = 150.0 * hero.guard / hero.data.guard_max
-	feedback.text = ""
+	var current := Vector3i(hero.hp, hero.data.max_hp, hero.rage)
+	if current != shown_status:
+		shown_status = current
+		hp.size.x = 150.0 * hero.hp / hero.data.max_hp
+		rage.size.x = 1.5 * hero.rage
+		status.text = "HP %d/%d   怒气 %d" % [hero.hp, hero.data.max_hp, hero.rage]
+	if total != shown_total:
+		shown_total = total
+		damage.text = "累计伤害   %d" % total
+	var width := 150.0 * hero.guard / hero.data.guard_max
+	if not is_equal_approx(guard_bar.size.x, width):
+		guard_bar.size.x = width
+	var message := ""
 	if hero.chain_hits > 0:
-		feedback.text = "连续防反 ×%d · 按住 %s" % [hero.chain_hits, key_label(&"guard")]
+		message = "连续防反 ×%d · 按住 %s" % [hero.chain_hits, guard_key]
 	elif hero.immune > 0:
-		feedback.text = "完美防反 · 无敌 %.1f 秒" % hero.immune
+		message = "完美防反 · 无敌 %.1f 秒" % hero.immune
 	elif hero.guard_broken:
-		feedback.text = "破防 · 恢复中"
+		message = "破防 · 恢复中"
 	elif hero.guarding:
-		feedback.text = "招架中" if hero.parry_left > 0 else "防御中"
-	counter_prompt.visible = hero.counter_left > 0 and not hero.settings.auto
-	if counter_prompt.visible:
-		counter_prompt.text = "完美防反   [ %s ]  强力反击" % key_label(&"attack")
-	rage.size.x = 1.5 * hero.rage
-	status.text = "HP %d/%d   怒气 %d" % [hero.hp, hero.data.max_hp, hero.rage]
-	damage.text = "累计伤害   %d" % total
-	counter.text = key_label(&"toggle_counter") + "   木桩反击：" + ("开" if counter.button_pressed else "关")
-	for slot in keys:
+		message = "招架中" if hero.parry_left > 0 else "防御中"
+	if feedback.text != message:
+		feedback.text = message
+	var counter_ready: bool = hero.counter_left > 0 and not hero.settings.auto
+	if counter_prompt.visible != counter_ready:
+		counter_prompt.visible = counter_ready
+	var follow := hero.machine.follow_source
+	for slot: StringName in keys:
 		var key: StringName = keys[slot]
-		var b := buttons[key]
-		var follow := hero.machine.follow_source
-		var caption := captions[slot]
-		if follow and key == hero.machine.follow_slot:
-			var ready := hero.machine.follow_ready()
-			b.disabled = not hero.machine.can_input_follow()
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.text = "%.1f" % (ceilf((follow.follow_close - hero.machine.follow_age) * 10) / 10) if ready else "…"
-			caption.text = "%s %s·%d" % [key_label(slot), hero.skills[follow.follow_up].title, hero.machine.stage + 1]
-			caption.modulate = Color("ffdb73") if ready else Color("9ccfff")
+		var following := follow != null and key == hero.machine.follow_slot
+		var remaining: float = follow.follow_close - hero.machine.follow_age if following else hero.cooldowns.get(key, 0.0)
+		var tenths := maxi(0, ceili(remaining * 10))
+		var disabled := tenths > 0 or (key == &"dodge" and hero.action == key) or (key == hero.data.ultimate and hero.rage < 100)
+		var stage := 0
+		if following:
+			stage = hero.machine.stage + 1
+			disabled = not hero.machine.can_input_follow()
+			if not hero.machine.follow_ready():
+				tenths = -1
+		elif key == &"attack" and counter_ready:
+			stage = -1
+		# 显示到十分之一秒；追击预输入窗口开放时，即便文字未变也要解禁按钮。
+		var display := Vector3i(tenths, stage, int(disabled))
+		if slot_display.get(slot) == display:
 			continue
-		caption.text = base_captions[slot]
-		caption.modulate = Color.WHITE
-		if key == &"attack" and counter_prompt.visible:
-			caption.text = key_label(slot) + " 反击"
+		slot_display[slot] = display
+		var b := buttons[key]
+		var caption := captions[slot]
+		b.disabled = disabled
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if following or tenths > 0 else HORIZONTAL_ALIGNMENT_CENTER
+		if tenths < 0:
+			b.text = "…"
+		else:
+			b.text = "%.1f" % (tenths / 10.0) if following or tenths > 0 else ""
+		if following:
+			caption.text = "%s %s·%d" % [slot_labels[slot], hero.skills[follow.follow_up].title, stage]
+			caption.modulate = Color("ffdb73") if tenths >= 0 else Color("9ccfff")
+		elif stage == -1:
+			caption.text = slot_labels[slot] + " 反击"
 			caption.modulate = Color("ffdf75")
-		var cd: float = hero.cooldowns.get(key, 0.0)
-		b.disabled = cd > 0 or (key == &"dodge" and hero.action == key) or (key == hero.data.ultimate and hero.rage < 100)
-		b.text = "%.1f" % (ceilf(cd * 10) / 10) if cd > 0 else ""
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if cd > 0 else HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			caption.text = base_captions[slot]
+			caption.modulate = Color.WHITE

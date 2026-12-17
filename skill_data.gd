@@ -33,6 +33,8 @@ enum Trail { NONE, ARC, RISING, FLAT, THRUST }
 @export var push := 13
 @export var attack_box: AttackBox
 @export var hit_effect: HitEffectData
+## 整招按重击结算。多段招式可只在特定事件上标记重击。
+@export var heavy := false
 @export var allow_air := false
 @export var hover := false
 @export var dive := false

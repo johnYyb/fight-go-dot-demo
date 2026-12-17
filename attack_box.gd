@@ -28,21 +28,32 @@ static func overlaps(area: Rect2, circle: bool, target: Rect2) -> bool:
 
 ## 连续检测高速弹体；圆形扫过的区域为圆角矩形。
 static func swept(area: Rect2, circle: bool, travel: Vector2, target: Rect2) -> bool:
+	return sweep_distance(area, circle, travel, target) < INF
+
+## 沿本帧运动方向到首次接触的距离；起点重叠为 0，未命中为 INF。
+static func sweep_distance(area: Rect2, circle: bool, travel: Vector2, target: Rect2) -> float:
 	var half := area.size / 2
 	var start := area.get_center()
 	if not circle:
-		return _segment(start, travel, target.grow_individual(half.x, half.y, half.x, half.y))
-	if _segment(start, travel, target.grow_individual(half.x, 0, half.x, 0)) or _segment(start, travel, target.grow_individual(0, half.y, 0, half.y)):
-		return true
+		return _segment_distance(start, travel, target.grow_individual(half.x, half.y, half.x, half.y))
+	if overlaps(area, true, target):
+		return 0.0
+	if travel == Vector2.ZERO:
+		return INF
+	var nearest := minf(
+		_segment_distance(start, travel, target.grow_individual(half.x, 0, half.x, 0)),
+		_segment_distance(start, travel, target.grow_individual(0, half.y, 0, half.y)))
 	for x in [target.position.x, target.end.x]:
 		for y in [target.position.y, target.end.y]:
-			var corner := Vector2(x, y)
-			var point := Geometry2D.get_closest_point_to_segment(corner, start, start + travel)
-			if point.distance_squared_to(corner) <= half.x * half.x:
-				return true
-	return false
+			var t := Geometry2D.segment_intersects_circle(start, start + travel, Vector2(x, y), half.x)
+			if t >= 0:
+				nearest = minf(nearest, t * travel.length())
+	return nearest
 
-static func _segment(start: Vector2, travel: Vector2, target: Rect2) -> bool:
+static func _segment_distance(start: Vector2, travel: Vector2, target: Rect2) -> float:
 	var volume := AABB(Vector3(target.position.x, target.position.y, -1), Vector3(target.size.x, target.size.y, 2))
 	var point := Vector3(start.x, start.y, 0)
-	return volume.intersects_segment(point, point + Vector3(travel.x, travel.y, 0)) != null
+	if volume.has_point(point):
+		return 0.0
+	var hit: Variant = volume.intersects_segment(point, point + Vector3(travel.x, travel.y, 0))
+	return point.distance_to(hit) if hit != null else INF

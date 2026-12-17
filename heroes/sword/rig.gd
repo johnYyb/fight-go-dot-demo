@@ -269,6 +269,7 @@ func combat(dt: float, key: StringName, t: float, elapsed: float, altitude: floa
 
 func echo() -> void:
 	var ghost := Node2D.new()
+	ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_parent().add_child(ghost)
 	ghost.top_level = true
 	ghost.global_transform = global_transform

@@ -47,7 +47,7 @@ func setup(hero: Hero, in_lobby := false, facing := 1) -> void:
 				return
 	locomotion(0, facing, 0, 0, 0, 0)
 
-func reset_pose(height: float) -> void:
+func reset_pose(height: float, facing: int) -> void:
 	if not preview:
 		transform = Transform2D.IDENTITY
 	if rig:
@@ -55,6 +55,7 @@ func reset_pose(height: float) -> void:
 	elif player:
 		if not preview:
 			position = Vector2(0, -height)
+			scale.x = facing
 	else:
 		body.position = data.sprite_offset + Vector2(0, -height)
 		body.rotation = 0
@@ -62,7 +63,7 @@ func reset_pose(height: float) -> void:
 
 func locomotion(dt: float, facing: int, pace: float, travel: float, height: float, lift: float) -> void:
 	defense_length = 0
-	reset_pose(height)
+	reset_pose(height, facing)
 	var key: StringName = &"run" if pace > 0 else &"idle"
 	if rig:
 		motion = &"jump" if height > 0 else (&"run" if travel > 0 else &"idle")
@@ -103,11 +104,26 @@ func plant_feet(direction: int, turning := false) -> void:
 func settle(dt: float) -> void:
 	if weight_shift == Vector2.ZERO:
 		return
-	# 以脚底为原点改变重心，保持原生动画库的左右镜像。
-	var across := Vector2(1 + weight_shift.y * 0.35, 0)
-	var down := Vector2(-weight_shift.x, 1 - weight_shift.y)
-	transform = Transform2D(across, down, Vector2.ZERO) * transform
+	_shift(weight_shift, 0)
 	weight_shift = weight_shift.move_toward(Vector2.ZERO, dt * 1.1)
+
+func _shift(amount: Vector2, height: float) -> void:
+	# 在父坐标系绕当前脚底变形，空中不放大跳跃高度，也不覆盖动画库的镜像。
+	var across := Vector2(1 + amount.y * 0.35, 0)
+	var down := Vector2(-amount.x, 1 - amount.y)
+	transform = Transform2D(across, down, -amount * height) * transform
+
+func attack_pose(facing: int, height: float, swing: float, impact: float) -> void:
+	var lean := swing - impact * 0.026
+	var dip := maxf(0, -swing) * 0.8 + impact * 0.042
+	var weight := data.combat_weight * (0.55 if height > 0 else 1.0)
+	_shift(Vector2(facing * lean, dip) * weight, height)
+
+func hurt_pose(elapsed: float, height: float, direction: float, travel: float) -> void:
+	var remaining := 1.0 - clampf(elapsed / 0.14, 0, 1)
+	var weight := data.combat_weight * remaining * remaining
+	_shift(Vector2(direction * 0.13, 0.085) * weight, height)
+	position.x -= clampf(travel * 0.45, -12, 12) * weight
 
 func _defense_duration(key: StringName) -> float:
 	if rig:
@@ -132,7 +148,7 @@ func start_defense(key: StringName, facing: int, holding: bool) -> void:
 	if defense_length <= 0:
 		locomotion(0, facing, 0, 0, 0, 0)
 		return
-	reset_pose(0)
+	reset_pose(0, facing)
 	clock = 0
 	motion = key
 	_sample_defense(0, facing)
@@ -164,6 +180,8 @@ func _sample_defense(dt: float, facing: int) -> void:
 
 func action(key: StringName, dt: float, elapsed: float, facing: int, height: float, offset := Vector2.ZERO, roll := 0.0) -> void:
 	defense_length = 0
+	if not preview:
+		transform = Transform2D.IDENTITY
 	var skill := data.skills[key]
 	var t := minf(1, elapsed / skill.duration)
 	motion = data.animation_for(skill.clip_at(key, t))

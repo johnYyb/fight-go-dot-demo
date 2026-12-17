@@ -67,9 +67,12 @@ func _build() -> void:
 	arena.spawn_x = stage.spawn_x
 	arena.back_requested.connect(_back)
 	arena.hero_down.connect(_lose)
+	# 在本步位移和击退都结算后取样，避免镜头总比角色慢一帧。
+	arena.combat_advanced.connect(_apply_camera)
 	add_child(arena)
 	hero = arena.hero
 	hero.position.x = stage.spawn_x
+	hero.reset_physics_interpolation()
 	var background := arena.get_node("Background") as Sprite2D
 	background.hide()
 	world = Node2D.new()
@@ -107,6 +110,7 @@ func _build() -> void:
 	go_label.hide()
 	banner_label.hide()
 	_apply_camera()
+	arena.camera.reset_physics_interpolation()
 	_update_title()
 
 func _update_title() -> void:
@@ -114,6 +118,8 @@ func _update_title() -> void:
 	title_label.text = "%s  %d/%d" % [stage.title, cleared, stage.waves.size()]
 
 func _apply_camera() -> void:
+	if state != &"playing":
+		return
 	if locked:
 		cam_x = lock_x
 	else:
@@ -127,10 +133,20 @@ func enemy_bounds() -> Vector2:
 
 func alive_enemies() -> int:
 	var count := 0
-	for enemy: Enemy in get_tree().get_nodes_in_group(Enemy.GROUP):
-		if enemy.is_alive():
+	# 消散结束的节点可能已释放，战斗场景会在本步稍后清理列表。
+	for enemy in arena.actors:
+		if is_instance_valid(enemy) and enemy.is_alive():
 			count += 1
 	return count
+
+func _show_banner(text: String, duration: float) -> void:
+	banner_label.text = text
+	banner_label.modulate.a = 1
+	banner_label.visible = not arena.hud.counter_prompt.visible
+	banner_time = duration
+
+func _phase_two_started(enemy: Enemy) -> void:
+	_show_banner("%s · 第二阶段" % enemy.data.title, 1.4)
 
 func _start_wave() -> void:
 	active = stage.waves[wave_index]
@@ -142,15 +158,14 @@ func _start_wave() -> void:
 	queue.assign(active.spawns)
 	go_label.hide()
 	if not active.banner.is_empty():
-		banner_label.text = active.banner
-		banner_label.show()
-		banner_time = 1.8
+		_show_banner(active.banner, 1.8)
 	_apply_camera()
 	_update_title()
 
 func _spawn(entry: Spawn) -> void:
 	var enemy := Enemy.make(entry.enemy)
 	enemy.swung.connect(arena.audio.play.bind(arena.Audio.SWING))
+	enemy.phase_two_started.connect(_phase_two_started)
 	enemy.defeated.connect(arena.audio.play.bind(arena.Audio.FALL).unbind(1))
 	enemy.team = 1
 	enemy.max_attackers = stage.max_attackers
@@ -164,6 +179,9 @@ func _spawn(entry: Spawn) -> void:
 func _end_wave() -> void:
 	active = null
 	locked = false
+	banner_time = 0
+	banner_label.hide()
+	_apply_camera()
 	if wave_index >= stage.waves.size():
 		state = &"clearing"
 		end_timer = VICTORY_DELAY
@@ -172,16 +190,21 @@ func _end_wave() -> void:
 	_update_title()
 
 func tick(dt: float) -> void:
+	# 死亡动画结束才发出战败信号，期间离手的飞行物仍可能清掉最后一波。
+	if hero.hp <= 0:
+		return
 	if state == &"clearing":
 		end_timer -= dt
 		if end_timer <= 0:
 			_win()
 		return
+	if banner_time > 0:
+		banner_label.visible = not arena.hud.counter_prompt.visible
 	if state != &"playing" or arena.freeze > 0:
 		return
 	dt *= arena.combat_speed()
 	clock += dt
-	if banner_time > 0:
+	if banner_time > 0 and banner_label.visible:
 		banner_time -= dt
 		banner_label.modulate.a = clampf(banner_time * 2, 0, 1)
 		if banner_time <= 0:
@@ -198,9 +221,10 @@ func tick(dt: float) -> void:
 		go_label.modulate.a = 0.35 + 0.65 * absf(sin(clock * 4))
 		if hero.position.x > cam_x + 60:
 			go_label.hide()
-	_apply_camera()
-	for enemy: Enemy in get_tree().get_nodes_in_group(Enemy.GROUP):
-		enemy.bounds = enemy_bounds() if locked else Vector2(EDGE, stage.length - EDGE)
+	var limits := enemy_bounds() if locked else Vector2(EDGE, stage.length - EDGE)
+	for enemy in arena.actors:
+		if is_instance_valid(enemy) and enemy.is_alive():
+			enemy.bounds = limits
 
 func _physics_process(dt: float) -> void:
 	tick(dt)
@@ -289,7 +313,7 @@ func _win() -> void:
 	_panel("通 关", Color("ffe27a"), "%s  ·  累计伤害 %d" % [stage.title, arena.total])
 
 func _lose() -> void:
-	if state != &"playing":
+	if state not in [&"playing", &"clearing"]:
 		return
 	state = &"lost"
 	_freeze_arena()

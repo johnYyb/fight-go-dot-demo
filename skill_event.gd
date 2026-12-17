@@ -12,6 +12,7 @@ enum Kind { DASH, MELEE, PROJECTILE, AREA, RETURNING_DISC, STEER, OFFSET, VOLLEY
 @export var push := 0
 @export var attack_box: AttackBox
 @export var hit_effect: HitEffectData
+@export var heavy := false
 @export_group("位移")
 @export var travel := 0.0
 ## 非负时，从动作起点向最近的前方目标靠近，保留指定间距。

@@ -5,7 +5,7 @@ const Machine = preload("res://fighter_state.gd")
 const State = Machine.State
 
 signal hit(target: Hurtbox, damage: int, push: int)
-signal impact(target: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter: bool)
+signal impact(target: Hurtbox, damage: int, push: int, effect: HitEffectData, tier: Hurtbox.Tier, counter: bool)
 signal attack_region(area: Rect2, circle: bool)
 signal action_started(key: StringName)
 signal kicked_dust(point: Vector2, direction: int)
@@ -31,6 +31,7 @@ var timeline := Timeline.new()
 var intro: Cutin
 const Crescent = preload("res://crescent.gd")
 const FX = preload("res://combat_fx.gd")
+var effects := FX.new()
 const Visual = preload("res://hero_visual.gd")
 var visual: Visual
 var rig: HeroRig:
@@ -38,6 +39,9 @@ var rig: HeroRig:
 		return visual.rig
 var seal: Sprite2D
 var last_echo := 0.0
+var hit_rebound := 0.0
+var hurt_direction := 0.0
+var hurt_travel := 0.0
 var data: Hero
 var skills: Dictionary[StringName, Skill]
 var settings: Dictionary
@@ -68,6 +72,8 @@ var countering := false
 var parry_source: Node2D
 const COUNTER_FX = preload("res://assets/effects/counter.tres")
 var waves: Array[Crescent] = []
+var cast_id := 0
+var held_targets: Array[Hurtbox] = []
 var body: Sprite2D:
 	get:
 		return visual.body
@@ -110,6 +116,16 @@ func _ready() -> void:
 	seal.z_index = -9
 	move_child(seal, 0)
 	draw.connect(_draw_immunity)
+
+func _exit_tree() -> void:
+	_end_cast()
+
+func _end_cast() -> void:
+	cast_id += 1
+	for target in held_targets:
+		if is_instance_valid(target):
+			target.controlled = false
+	held_targets.clear()
 
 func select_hero(hero: Hero) -> void:
 	_clear_intro()
@@ -160,6 +176,7 @@ func select_hero(hero: Hero) -> void:
 	trail.queue_redraw()
 	seal.hide()
 	disc.hide()
+	reset_physics_interpolation()
 
 func _draw_trail() -> void:
 	if state != State.COMBO or skills[action].trail == Skill.Trail.NONE:
@@ -206,11 +223,12 @@ func _clear_intro() -> void:
 func _reset_action_pose() -> void:
 	disc.hide()
 	seal.hide()
+	hit_rebound = 0
 	move_direction = 0
 	visual.weight_shift = Vector2.ZERO
 	if state not in [State.MOVE, State.COMBO]:
 		air_slow_left = 0
-	visual.reset_pose(height)
+	visual.reset_pose(height, facing)
 	trail.queue_redraw()
 
 func _enter_action(key: StringName) -> void:
@@ -279,7 +297,7 @@ func _sync_guard_fx() -> void:
 	guard_material.set_shader_parameter(&"parry", parry_left > 0 or chain_hits > 0)
 	guard_material.set_shader_parameter(&"age", 0.0)
 
-func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectData = null) -> bool:
+func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectData = null, _tier := Hurtbox.Tier.NORMAL) -> bool:
 	if debug_invincible or grace > 0 or state == State.DEATH or (action != &"" and skills[action].invulnerable):
 		return false
 	var in_front := source == null or (source.global_position.x - global_position.x) * facing >= 0
@@ -294,6 +312,7 @@ func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectD
 	if blocked and (parry_left > 0 or linked):
 		_perfect_parry(source)
 		return false
+	var previous_x := position.x
 	if blocked:
 		var chip := roundi(amount * (1 - data.reduction))
 		guard = maxf(0, guard - amount * 0.4)
@@ -304,12 +323,13 @@ func take_hit(amount: int, push := 0, source: Node2D = null, _effect: HitEffectD
 		if hp > 0 and guard > 0:
 			visual.start_defense(&"guard_hit", facing, true)
 			return true
-		_hurt()
-		return true
-	hp = maxi(0, hp - amount)
-	rage = mini(100, rage + 5)
-	_move_to(position.x + push)
-	damaged.emit(amount, false)
+	else:
+		hp = maxi(0, hp - amount)
+		rage = mini(100, rage + 5)
+		_move_to(position.x + push)
+		damaged.emit(amount, false)
+	hurt_direction = signi(push) if push else (-facing if in_front else facing)
+	hurt_travel = position.x - previous_x
 	_hurt()
 	return true
 
@@ -357,6 +377,7 @@ func _hurt() -> void:
 	parry_source = null
 	if hp > 0:
 		machine.transition(State.HURT, &"hurt")
+		visual.hurt_pose(0, height, hurt_direction, hurt_travel)
 		grace = data.hurt_grace
 	else:
 		machine.transition(State.DEATH, &"death")
@@ -367,6 +388,7 @@ func respawn(x: float) -> void:
 	grace = 0
 	position.x = x
 	machine.transition(State.MOVE)
+	reset_physics_interpolation()
 
 func _move_to(x: float) -> void:
 	position.x = clampf(x, bounds.x, bounds.y)
@@ -391,11 +413,25 @@ func _front_gap(from_x: float) -> float:
 	var target := _front_target(from_x)
 	return absf(target.global_position.x - from_x) if target else INF
 
-func _deal(box: Hurtbox, damage: int, push: int, effect: HitEffectData, ultimate: bool, counter: bool) -> bool:
-	if not is_instance_valid(box.receiver) or not box.receiver.take_hit(damage, push, self, effect):
+func _hit_tier(skill: Skill, event: SkillEvent) -> Hurtbox.Tier:
+	if state == State.SKILL and machine.skill_slot == data.ultimate:
+		return Hurtbox.Tier.ULTIMATE
+	if skill.heavy or (event and event.heavy):
+		return Hurtbox.Tier.HEAVY
+	if state == State.COMBO and not event and (countering or combo == data.combo.size() - 1):
+		return Hurtbox.Tier.HEAVY
+	return Hurtbox.Tier.NORMAL
+
+func _deal(box: Hurtbox, damage: int, push: int, effect: HitEffectData, tier: Hurtbox.Tier, counter: bool, source_cast: int) -> bool:
+	if not is_instance_valid(box.receiver) or not box.receiver.take_hit(damage, push, self, effect, tier):
 		return false
+	var ultimate := tier == Hurtbox.Tier.ULTIMATE
+	# 离手的弹道保留打断等级，但不能在原大招结束后重新锁人。
+	if ultimate and data.ultimate_lock and source_cast == cast_id and is_instance_valid(box.receiver) and not box.controlled:
+		held_targets.append(box)
+		box.controlled = true
 	hit.emit(box, damage, push)
-	impact.emit(box, damage, push, effect, ultimate, counter)
+	impact.emit(box, damage, push, effect, tier, counter)
 	return true
 
 func _damage(skill: Skill, event: SkillEvent) -> int:
@@ -414,12 +450,14 @@ func _strike(box: Hurtbox, skill: Skill, event: SkillEvent = null) -> void:
 	var push := event.push if event else skill.push
 	if effect and effect.knockback >= 0:
 		push = effect.knockback
-	var ultimate := machine.skill_slot == data.ultimate
-	if _deal(box, _damage(skill, event), push * facing, effect, ultimate, countering):
+	var tier := _hit_tier(skill, event)
+	if _deal(box, _damage(skill, event), push * facing, effect, tier, countering, cast_id):
+		if not event or event.kind in [SkillEvent.Kind.MELEE, SkillEvent.Kind.IMPACT]:
+			hit_rebound = maxf(hit_rebound, 1.5 if tier != Hurtbox.Tier.NORMAL else 1.0)
 		if state == State.COMBO and not countering and height > 0 and hits == 0:
 			air_slow_left = data.air_hit_slow
 		hits += 1
-		if not ultimate:
+		if tier != Hurtbox.Tier.ULTIMATE:
 			rage = mini(100, rage + 12)
 
 func _launch(skill: Skill, event: SkillEvent, offset: Vector2, landing := 0) -> void:
@@ -430,13 +468,14 @@ func _launch(skill: Skill, event: SkillEvent, offset: Vector2, landing := 0) -> 
 	if style == &"volley":
 		aim = Vector2(facing * landing, position.y - origin.y).normalized()
 	var wave := Crescent.new(origin, aim * skill.speed, style, _damage(skill, event))
-	wave.ultimate = machine.skill_slot == data.ultimate
+	wave.tier = _hit_tier(skill, event)
+	wave.cast_id = cast_id
 	wave.counter = countering
 	wave.attack_box = event.attack_box if event.attack_box else skill.attack_box
 	wave.effect = _effect(skill, event)
 	wave.facing = facing
 	wave.push = (wave.effect.knockback if wave.effect and wave.effect.knockback >= 0 else event.push) * facing
-	FX.burst(get_parent(), origin, Vector2(55, 40), aim.angle())
+	effects.burst(get_parent(), origin, Vector2(55, 40), aim.angle())
 	get_parent().add_child(wave)
 	waves.append(wave)
 	launched += 1
@@ -446,28 +485,32 @@ func _advance_waves(dt: float) -> void:
 	for i in range(waves.size() - 1, -1, -1):
 		var wave := waves[i]
 		var previous := wave.global_position
-		wave.advance(dt)
+		wave.advance(dt, effects)
 		var end := wave.position
 		var travel := wave.global_position - previous
 		var region := wave.attack_box.bounds(previous, wave.facing) if wave.attack_box else Rect2(previous - Vector2(4, 0), Vector2(8, 0))
 		var circle := wave.attack_box != null and wave.attack_box.shape == AttackBox.Shape.CIRCLE
 		attack_region.emit(Rect2(region.position + travel, region.size), circle)
 		var target: Hurtbox = null
+		var nearest := INF
 		for box in targets:
-			if is_instance_valid(box.receiver) and AttackBox.swept(region, circle, travel, box.rect()):
+			if not is_instance_valid(box.receiver):
+				continue
+			var distance := AttackBox.sweep_distance(region, circle, travel, box.rect())
+			if distance < nearest:
+				nearest = distance
 				target = box
-				break
 		if target:
-			var landed := _deal(target, wave.damage, wave.push, wave.effect, wave.ultimate, wave.counter)
+			var landed := _deal(target, wave.damage, wave.push, wave.effect, wave.tier, wave.counter, wave.cast_id)
 			if landed and not wave.ultimate:
 				rage = mini(100, rage + 12)
 			var size := Vector2(74, 125) if wave.kind == &"vertical" else Vector2(100, 78)
-			FX.burst(get_parent(), end, size, wave.rotation)
-			FX.petals(get_parent(), end, 4, wave.velocity * 0.04)
+			effects.burst(get_parent(), end, size, wave.rotation)
+			effects.petals(get_parent(), end, 4, wave.velocity * 0.04)
 		elif wave.position.y < position.y and wave.position.x > bounds.x - 94 and wave.position.x < bounds.y + 94:
 			continue
 		elif wave.ultimate and wave.position.y >= position.y:
-			FX.burst(get_parent(), Vector2(end.x, position.y), Vector2(70, 32), 0)
+			effects.burst(get_parent(), Vector2(end.x, position.y), Vector2(70, 32), 0)
 		waves.remove_at(i)
 		wave.queue_free()
 
@@ -556,20 +599,37 @@ func _tick_action(dt: float, direction: int) -> void:
 	var t := minf(1.0, elapsed / skill.duration)
 	var offset := Vector2.ZERO
 	var roll := 0.0
-	if state == State.DODGE or (state == State.COMBO and absf(t - skill.contact) < 0.14):
+	var swing := 0.0
+	hit_rebound = move_toward(hit_rebound, 0, dt * 15)
+	if state == State.DODGE:
 		_echo()
 	match state:
 		State.COMBO:
+			var before := position.x
 			_tick_combo(skill, dt, t, direction)
 			if not skill.timeline.is_empty():
 				offset = timeline.advance(self, skill, previous, t, direction)
-			offset.x += facing * skill.windup_pixels * _combo_pose(t, skill.contact)
+			var pose := _combo_pose(t, skill.contact)
+			offset.x += facing * skill.windup_pixels * pose
+			var power := minf(skill.windup_pixels / 5.0, 1.6)
+			if t < skill.contact:
+				swing = pose * 0.055 * power
+			else:
+				var follow := (t - skill.contact) / maxf(0.001, 1.0 - skill.contact)
+				swing = power * (0.085 * (1 - smoothstep(0.04, 0.5, follow)) - 0.018 * sin(PI * follow))
+			if absf(t - skill.contact) < 0.14 and dt > 0:
+				var speed := absf(position.x - before) / dt
+				_echo(lerpf(0.075, 0.04, smoothstep(60, 360, speed)))
 		State.DODGE:
 			roll = lerpf(smoothstep(0, 1, t), 1 - pow(1 - t, 3), data.dodge_burst)
 			_move_to(start_x + facing * skill.distance * roll)
 		State.SKILL:
 			offset = timeline.advance(self, skill, previous, t, direction)
 	visual.action(action, dt, elapsed, facing, height, offset, roll)
+	if state == State.HURT:
+		visual.hurt_pose(elapsed, height, hurt_direction, hurt_travel)
+	elif swing != 0 or hit_rebound > 0:
+		visual.attack_pose(facing, height, swing, hit_rebound)
 	if t >= 1.0:
 		machine.complete()
 
@@ -580,8 +640,8 @@ func _combo_pose(t: float, contact: float) -> float:
 	var depth := 0.6 if combo > 0 and not countering and start_height == 0 else 1.0
 	return -depth * smoothstep(0, pull, t) + (depth + 0.6) * smoothstep(pull, contact, t)
 
-func _echo() -> void:
-	if elapsed - last_echo < 0.045:
+func _echo(interval := 0.045) -> void:
+	if elapsed - last_echo < interval:
 		return
 	visual.echo()
 	last_echo = elapsed
@@ -686,6 +746,6 @@ func _tick_combo(skill: Skill, dt: float, t: float, direction: int) -> void:
 			struck[id] = true
 			if data.petal_effects:
 				var point := blade.intersection(area).get_center()
-				FX.burst(get_parent(), point, Vector2(112, 96) if finisher else Vector2(68, 68), combo * 0.55)
-				FX.petals(get_parent(), point, 6, Vector2(25 * facing, -17))
+				effects.burst(get_parent(), point, Vector2(112, 96) if finisher else Vector2(68, 68), combo * 0.55)
+				effects.petals(get_parent(), point, 6, Vector2(25 * facing, -17))
 			_strike(box, skill)

@@ -82,9 +82,18 @@ func custom_stage(triggers: Array, length := 2400.0) -> StageData:
 func run() -> void:
 	check_resources()
 	check_enemy_combat()
+	check_enemy_footwork()
+	check_interrupted_recovery()
 	check_parry_and_unblockable()
 	check_combo_parry()
 	check_armor_and_slots()
+	check_slot_after_parry()
+	check_interrupt_tiers()
+	check_boss_phase()
+	check_ultimate_lock()
+	check_delayed_ultimate()
+	check_projectile_order()
+	check_last_enemy_trade()
 	check_launch()
 	await check_camera_and_waves()
 	await check_full_run()
@@ -115,7 +124,8 @@ func check_resources() -> void:
 	var castle := load("res://stages/castle_gate.tres") as StageData
 	assert(castle and castle.valid() and castle.waves.size() == 4)
 	for id in ["grunt", "brute", "warlord"]:
-		assert(foe(id).valid())
+		var config := foe(id)
+		assert(config.sprite_sheet and config.valid())
 	var warlord := foe("warlord")
 	assert(warlord.show_name and warlord.armor and warlord.attacks.any(func(a): return a.hit_count == 3 and not a.unblockable))
 	assert(warlord.attacks.any(func(a): return a.unblockable))
@@ -126,6 +136,16 @@ func check_resources() -> void:
 	assert(custom_stage([700, 1200]).valid())
 	var empty := EnemyData.new()
 	assert(not empty.valid())
+	var invalid := foe().duplicate(true) as EnemyData
+	invalid.sprite_sheet = ImageTexture.create_from_image(Image.create(128, 128, false, Image.FORMAT_RGBA8))
+	assert(not invalid.valid())
+	invalid.sprite_sheet = null
+	assert(invalid.valid())
+	invalid.backoff_ratio = invalid.approach_ratio + 0.1
+	assert(not invalid.valid())
+	invalid.backoff_ratio = 0
+	invalid.attacks[0].retreat_distance = -1
+	assert(not invalid.valid())
 	var unblocked := StageData.new()
 	assert(not unblocked.valid())
 
@@ -179,6 +199,63 @@ func check_enemy_combat() -> void:
 	jumper.state = &"windup"
 	jumper._strike()
 	assert(hero.hp == hero.data.max_hp - 60 and hero.position.x < jumper.position.x)
+	shutdown()
+
+func check_enemy_footwork() -> void:
+	boot()
+	hero.position.x = 300
+	hero.debug_invincible = true
+	for side in [-1, 1]:
+		var guard := add_enemy(foe(), 300 + side * 40)
+		guard.tick(0.16)
+		guard.tick(0.01)
+		assert(guard.state == &"windup" and guard.facing == -side)
+		guard.tick(0.44)
+		assert(guard.hit_index == 0)
+		guard.tick(0.011)
+		assert(guard.hit_index == 1)
+		guard.tick(Enemy.STRIKE_FLASH)
+		guard.tick(0.2)
+		assert(guard.state == &"recover" and absf(guard.position.x - 300) > 40)
+		if side == -1:
+			var interrupted := guard.position.x
+			assert(guard.take_hit(1))
+			guard.tick(0.3)
+			assert(guard.position.x == interrupted)
+		else:
+			guard.tick(0.3)
+			assert(guard.state == &"idle" and is_equal_approx(guard.position.x, 370))
+	var brute := add_enemy(foe("brute"), 350)
+	brute.tick(0.16)
+	brute.tick(0.1)
+	assert(brute.state == &"approach" and brute.position.x < 350)
+	brute.tick(0.1)
+	brute.tick(0.01)
+	assert(brute.state == &"windup")
+	var planted := brute.position.x
+	brute.tick(brute.attack.windup)
+	brute.tick(Enemy.STRIKE_FLASH)
+	brute.tick(1.0)
+	assert(brute.state == &"recover" and brute.position.x == planted)
+	assert(brute.take_hit(1) and brute.state == &"hurt")
+	shutdown()
+
+func check_interrupted_recovery() -> void:
+	boot()
+	hero.position.x = 300
+	var enemy := add_enemy(foe(), 330)
+	enemy.facing = 1
+	enemy.attack = enemy.data.attacks[0]
+	enemy._strike()
+	enemy.tick(Enemy.STRIKE_FLASH)
+	assert(enemy.state == &"recover")
+	assert(enemy.take_hit(10) and enemy.state == &"hurt")
+	for i in 70:
+		enemy.tick(1.0 / 60)
+		assert(enemy.state != &"windup")
+	for i in 4:
+		enemy.tick(1.0 / 60)
+	assert(enemy.state == &"windup")
 	shutdown()
 
 func check_parry_and_unblockable() -> void:
@@ -256,6 +333,7 @@ func start_combo() -> Enemy:
 
 func check_combo_parry() -> void:
 	var boss := start_combo()
+	assert(boss.take_hit(1600) and boss.phase_two and boss.state == &"windup")
 	var parries := []
 	hero.parried.connect(func():
 		assert(hero.motion == &"parry" and hero.visual.clock == 0)
@@ -280,6 +358,9 @@ func check_combo_parry() -> void:
 	advance(8)
 	assert(hero.hitstop and hero.chain_hits == 1)
 	hero.request(&"attack", 1)
+	hero.request(hero.data.ultimate, -1)
+	assert(hero.pending == &"attack")
+	hero.request(&"dodge", -1)
 	advance(30)
 	assert(boss.state == &"hurt" and boss.hit_index == 1 and arena.total == hero.data.power * hero.data.counter_ratio)
 	shutdown()
@@ -331,6 +412,10 @@ func check_armor_and_slots() -> void:
 	assert(brute.hp == before - 50 and brute.state == &"windup" and brute.knockback == 0)
 	assert(brute.recoil == 0 and brute.damage_trail == before)
 	brute.stagger(0.8)
+	assert(brute.state == &"windup" and brute.attack.heavy)
+	assert(brute.take_hit(50, 30, hero, null, Hurtbox.Tier.HEAVY))
+	assert(brute.state == &"windup" and brute.knockback == 0)
+	assert(brute.take_hit(50, 30, hero, null, Hurtbox.Tier.ULTIMATE))
 	assert(brute.state == &"hurt" and brute.attack == null)
 	brute.state = &"idle"
 	assert(brute.take_hit(50, 30, hero) and brute.state == &"hurt" and brute.knockback == 30)
@@ -343,7 +428,9 @@ func check_armor_and_slots() -> void:
 	brute.tick(0.3)
 	assert(not brute.is_alive() and brute.air.height == 56 and not brute.is_queued_for_deletion())
 	brute.free()
-	arena.actors.clear()
+	assert(stage.alive_enemies() == 0)
+	advance(1)
+	assert(arena.actors.is_empty())
 	shutdown()
 
 	boot()
@@ -368,7 +455,228 @@ func check_armor_and_slots() -> void:
 	assert(peak == 1 and attacked.size() == 2)
 	shutdown()
 
+func check_slot_after_parry() -> void:
+	boot()
+	hero.position.x = 300
+	var waiting := add_enemy(foe(), 340)
+	waiting.max_attackers = 1
+	waiting.state = &"approach"
+	waiting.next_attack = waiting.data.attacks[0]
+	var striker := add_enemy(foe(), 330)
+	striker.state = &"windup"
+	striker.attack = striker.data.attacks[0]
+	striker.state_time = striker.attack.windup
+	hero.request(&"guard", 1)
+	advance(1)
+	assert(striker.state == &"hurt" and hero.immune > 0)
+	assert(waiting.state == &"windup" and waiting.cast_id == 1)
+	shutdown()
+
+func check_interrupt_tiers() -> void:
+	boot()
+	hero.position.x = 300
+	var grunt := add_enemy(foe(), 350)
+	grunt.attack = grunt.data.attacks[0]
+	grunt.state = &"windup"
+	var launch := HitEffectData.new()
+	launch.knockup = 400
+	assert(grunt.take_hit(20, 30, hero, launch))
+	assert(grunt.hp == grunt.data.max_hp - 20 and grunt.state == &"windup")
+	assert(grunt.air.phase == &"" and grunt.knockback == 0)
+	hero.request(hero.data.skill_one, 1)
+	advance(12)
+	assert(grunt.state == &"hurt" and grunt.attack == null)
+	shutdown()
+
+	boot()
+	hero.position.x = 300
+	var boss := add_enemy(foe("warlord"), 360)
+	boss.attack = boss.data.attacks[0]
+	boss.state = &"windup"
+	hero.request(&"attack", 1)
+	hero.request(&"attack", 0)
+	advance(18)
+	assert(boss.hp == boss.data.max_hp - 220 and boss.state == &"windup")
+	hero.request(&"attack", 0)
+	advance(16)
+	assert(boss.hp == boss.data.max_hp - 380 and boss.state == &"hurt" and boss.attack == null)
+	shutdown()
+
+	boss = start_combo()
+	boss.attack = boss.attack.duplicate() as Attack
+	boss.attack.heavy = true
+	hero.request(&"guard", 1)
+	advance(8)
+	assert(hero.immune > 0 and hero.counter_left > 0 and hero.rage == hero.data.parry_rage)
+	hero.request(&"attack", 1)
+	advance(23)
+	assert(boss.attack != null and boss.hit_index == 1 and boss.hp < boss.data.max_hp)
+	advance(70)
+	assert(boss.hit_index == 3)
+	shutdown()
+
+func check_boss_phase() -> void:
+	var config := custom_stage([480])
+	config.waves[0].spawns[0].enemy = foe("warlord")
+	boot(config)
+	hero.position.x = 480
+	advance(1)
+	var boss: Enemy = arena.actors[0]
+	var normal := add_enemy(boss.data, 580)
+	var changes := []
+	boss.phase_two_started.connect(func(unit): changes.append(unit.hp))
+	boss.attack = boss.data.attacks[2]
+	boss.state = &"windup"
+	boss.state_time = 0.2
+	assert(boss.take_hit(1599) and not boss.phase_two)
+	assert(boss.take_hit(1) and boss.phase_two and changes == [1600])
+	assert(stage.banner_label.visible and stage.banner_label.text.contains("第二阶段"))
+	assert(boss.state == &"windup" and boss.state_time == 0.2 and boss.attack.damage == 55)
+	assert(boss.take_hit(1) and changes.size() == 1)
+	hero.counter_left = 0.2
+	arena.hud.refresh(hero, 0)
+	stage.tick(0.01)
+	assert(arena.hud.counter_prompt.visible and not stage.banner_label.visible)
+	hero.counter_left = 0
+	arena.hud.refresh(hero, 0)
+	stage.tick(0.01)
+	assert(stage.banner_label.visible)
+	var swings: Array[int] = []
+	for i in 180:
+		var previous := boss.hit_index
+		boss.tick(1.0 / 60)
+		if boss.hit_index > previous:
+			swings.append(i + 1)
+		if boss.state == &"idle":
+			break
+	assert(swings.size() == 3 and swings[0] in [30, 31])
+	assert(swings[1] - swings[0] in [28, 29] and swings[2] - swings[1] in [28, 29])
+	assert(is_equal_approx(boss.cooldown, 0.65))
+	assert(not normal.phase_two and normal.data.cooldown == 1.0)
+	var counts := [0, 0]
+	for unit: Enemy in [normal, boss]:
+		unit.rng.seed = 11
+		for i in 1000:
+			if unit._choose().hit_count == 3:
+				counts[int(unit.phase_two)] += 1
+	assert(counts[0] > 190 and counts[0] < 310 and counts[1] > 440 and counts[1] < 560)
+	assert(normal.take_hit(normal.hp) and not normal.phase_two)
+	shutdown()
+
+func check_ultimate_lock() -> void:
+	boot()
+	hero.position.x = 300
+	var boss := add_enemy(foe("warlord"), 354)
+	boss.attack = boss.data.attacks[1]
+	boss.state = &"windup"
+	boss.unblockable = true
+	boss.hp = 1770
+	var other := add_enemy(foe("brute"), 258)
+	var distant := add_enemy(foe(), 560)
+	var start := boss.position
+	hero.rage = 100
+	hero.request(hero.data.ultimate, 1)
+	advance(5)
+	assert(boss.state == &"windup" and not boss.hurtbox.controlled)
+	advance(12)
+	assert(boss.state == &"controlled" and boss.attack == null and not boss.unblockable)
+	assert(other.hurtbox.controlled and not distant.hurtbox.controlled)
+	var distant_start := distant.position.x
+	assert(other.take_hit(9999, 0, hero) and other.state == &"dead" and not other.hurtbox.controlled)
+	assert(not boss.phase_two and boss.take_hit(10, 100, hero))
+	assert(boss.hp == 1680 and not boss.phase_two)
+	for i in 30:
+		advance(1)
+		if boss.phase_two:
+			break
+	assert(boss.hp == 1600 and boss.phase_two and boss.hurtbox.controlled and boss.state == &"controlled")
+	advance(80)
+	assert(distant.position.x < distant_start)
+	assert(boss.position == start and boss.hurtbox.controlled and boss.hp < 1600)
+	for i in 180:
+		advance(1)
+		if hero.action == &"":
+			break
+	assert(hero.action == &"" and not boss.hurtbox.controlled and boss.state == &"idle")
+	assert(boss.hp == 1770 - 970 and boss.position == start)
+	shutdown()
+
+func check_delayed_ultimate() -> void:
+	boot()
+	var custom := hero.data.duplicate(true) as Roster.Hero
+	var skill := custom.skills[custom.ultimate]
+	var shot := SkillEvent.new()
+	shot.kind = SkillEvent.Kind.PROJECTILE
+	skill.timeline.assign([shot])
+	skill.speed = 400
+	skill.duration = 0.2
+	skill.contact = 0.2
+	assert(custom.valid())
+	hero.select_hero(custom)
+	hero.position.x = 300
+	var boss := add_enemy(foe("warlord"), 480)
+	boss.attack = boss.data.attacks[1]
+	boss.state = &"windup"
+	hero.rage = 100
+	hero.request(custom.ultimate, 1)
+	advance(15)
+	assert(hero.action == &"" and hero.waves.size() == 1)
+	hero.rage = 100
+	hero.request(custom.ultimate, 1)
+	for i in 12:
+		advance(1)
+		if boss.hp < boss.data.max_hp:
+			break
+	assert(hero.action == custom.ultimate and boss.state == &"hurt")
+	assert(boss.hp < boss.data.max_hp and not boss.hurtbox.controlled)
+	shutdown()
+
+func check_projectile_order() -> void:
+	for facing in [-1, 1]:
+		boot(null, "sword")
+		hero.position.x = 300
+		# 两个受击框在同一物理步被扫到，较远的目标先入场。
+		var far := add_enemy(foe(), 300 + facing * 70)
+		var near := add_enemy(foe(), 300 + facing * 67)
+		hero.request(hero.data.skill_one, facing)
+		for i in 30:
+			hero.tick(1.0 / 60, 0)
+		assert(near.hp == near.data.max_hp - 250 and far.hp == far.data.max_hp)
+		shutdown()
+
+func check_last_enemy_trade() -> void:
+	for same_tick in [false, true]:
+		boot(custom_stage([480]), "sword")
+		hero.position.x = 481
+		advance(1)
+		var last: Enemy = arena.actors[0]
+		last.state = &"idle"
+		last.position.x = hero.position.x + 70
+		last.hp = 1
+		if same_tick:
+			last.take_hit(1, 0, hero)
+		else:
+			hero.request(hero.data.skill_one, 1)
+			advance(14)
+			assert(hero.waves.size() == 1 and last.is_alive())
+		hero.take_hit(hero.hp)
+		advance(10)
+		assert(hero.hp == 0 and stage.alive_enemies() == 0 and hero.action == &"death")
+		advance(100)
+		assert(stage.state == &"lost" and stage.result_buttons.size() == 2)
+		shutdown()
+
 func check_camera_and_waves() -> void:
+	boot(custom_stage([1500]))
+	hero.position.x = 400
+	arena._move_input(68, 1, true)
+	advance(5)
+	assert(hero.position.x > 400 and is_equal_approx(arena.camera.position.x, hero.position.x))
+	arena._move_input(68, 1, false)
+	advance(2)
+	assert(is_equal_approx(arena.camera.position.x, hero.position.x))
+	shutdown()
+
 	boot(custom_stage([1500, 1900]))
 	assert(is_equal_approx(stage.cam_x, 320) and hero.bounds.x == 44 and hero.bounds.y == 2356)
 	hero.position.x = 900
