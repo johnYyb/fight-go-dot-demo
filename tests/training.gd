@@ -210,16 +210,14 @@ func run() -> void:
 	check_hitstop_input(knight)
 	check_follow_up(sword)
 	check_multi_target(knight, sword)
-	var shade := heroes.find_custom(func(item): return item.id == "shade")
-	assert(shade >= 0)
-	check_landing_interrupt(shade)
-	await check_library(shade, knight)
 	var liulan := heroes.find_custom(func(item): return item.id == "liulan")
 	assert(liulan >= 0)
+	check_landing_interrupt(liulan)
+	await check_library(liulan, knight)
 	check_liulan(liulan)
-	check_agility(shade)
-	check_multi_strikes(shade)
-	check_air_chain(shade)
+	check_agility(liulan)
+	check_multi_strikes(liulan)
+	check_air_chain(liulan)
 	check_attack_boxes(knight)
 	check_moving_boxes(knight)
 	check_projectile_edges(sword)
@@ -230,7 +228,7 @@ func run() -> void:
 	var tide := heroes.find_custom(func(item): return item.id == "tide")
 	assert(tide >= 0)
 	check_tide(tide)
-	for index in [knight, sword, shade, liulan, tide]:
+	for index in [knight, sword, liulan, tide]:
 		check_combat_weight(index)
 		check_footwork(index)
 		check_dodge_guard(index)
@@ -377,9 +375,19 @@ func check_tide(index: int) -> void:
 	advance(90)
 	assert(arena.total == before and hero.action == &"")
 
-func check_multi_strikes(index: int) -> void:
-	arena.select_hero(index)
+func check_multi_strikes(liulan: int) -> void:
+	arena.select_hero(liulan)
 	var hero := arena.hero
+	var custom := hero.data.duplicate(true) as Roster.Hero
+	var rise := custom.skills[&"rise"]
+	for start in [0.38, 0.55]:
+		var hit := Event.new()
+		hit.start = start
+		hit.end = start + 0.1
+		hit.damage_scale = 0.5
+		rise.timeline.append(hit)
+	assert(custom.valid())
+	hero.select_hero(custom)
 	var damage: Array[int] = []
 	var heavy_hits: Array[int] = []
 	var record := func(_box, amount, _push, _effect, tier, _counter):
@@ -391,17 +399,18 @@ func check_multi_strikes(index: int) -> void:
 	hero.request(&"attack", 1)
 	hero.request(&"attack", 1)
 	advance(40)
-	assert(damage == [80, 45, 45] and arena.chain.count == 3)
-	arena.select_hero(index)
+	assert(damage == [100, 60, 60] and arena.chain.count == 3)
+	arena.select_hero(liulan)
+	hero.select_hero(custom)
 	var second := arena.spawn_dummy(arena.dummy.position.x + 12)
 	hero.position.x = arena.dummy.position.x - 50
 	hero.request(&"attack", 1)
 	hero.request(&"attack", 1)
 	advance(45)
-	assert(arena.dummy.hp == 2830 and second.hp == 2830 and arena.chain.count == 6)
+	assert(arena.dummy.hp == 2780 and second.hp == 2780 and arena.chain.count == 6)
 	arena.remove_dummy(second)
 	for automatic in [false, true]:
-		arena.select_hero(index)
+		arena.select_hero(liulan)
 		damage.clear()
 		heavy_hits.clear()
 		hero.settings.auto = automatic
@@ -411,18 +420,17 @@ func check_multi_strikes(index: int) -> void:
 		if not automatic:
 			hero.request(&"attack", 1)
 		advance(7)
-		assert(hero.countering and hero.action == &"riposte" and hero.facing == -1)
-		assert(hero.motion == &"spin")
+		assert(hero.countering and hero.action == &"reversal" and hero.facing == -1)
 		for i in 70:
 			advance(1)
-			if damage.size() == 5:
+			if damage.size() == 3:
 				break
-		assert(hero.motion == &"attack4" and hero.countering)
+		assert(hero.motion == &"reversal" and hero.countering)
 		advance(25)
-		assert(damage == [80, 80, 80, 80, 180] and arena.total == 500)
-		assert(heavy_hits == [5])
+		assert(damage == [125, 125, 250] and arena.total == 500)
+		assert(heavy_hits == [3])
 		assert(hero.counter_left == 0 and not hero.countering)
-	arena.select_hero(index)
+	arena.select_hero(liulan)
 	damage.clear()
 	hero.settings.auto = true
 	hero.position.x = arena.dummy.position.x - 50
@@ -434,7 +442,7 @@ func check_multi_strikes(index: int) -> void:
 			break
 	hero.request(&"dodge", -1)
 	advance(55)
-	assert(damage == [80] and not hero.countering)
+	assert(damage == [125] and not hero.countering)
 	hero.impact.disconnect(record)
 
 func check_agility(index: int) -> void:
@@ -450,7 +458,7 @@ func check_agility(index: int) -> void:
 	var evade := hero.skills[&"dodge"]
 	hero.request(&"dodge", 1)
 	hero.tick(evade.duration * 0.25, 0)
-	assert(hero.position.x > start + evade.distance * 0.45 and hero.body.rotation == 0)
+	assert(hero.position.x > start + evade.distance * 0.45 and hero.visual.rotation == 0)
 	hero.tick(evade.duration * 0.75, 0)
 	assert(is_equal_approx(hero.position.x, start + evade.distance))
 	hero.request(&"jump", 0)
@@ -558,33 +566,51 @@ func check_projectile_edges(sword: int) -> void:
 	advance(30)
 	assert(arena.total == 0)
 
-func check_air_chain(shade: int) -> void:
-	arena.select_hero(shade)
+func check_air_chain(liulan: int) -> void:
+	arena.select_hero(liulan)
 	var hero := arena.hero
+	# 仅在测试副本中把瞬步、回风、斩岚组合成挑飞、悬停、下砸。
+	var custom := hero.data.duplicate(true) as Roster.Hero
+	var launch := custom.skills[custom.skill_one]
+	launch.hit_effect = HitEffectData.new()
+	launch.hit_effect.knockup = 420
+	launch.follow_close = 2.4
+	var hover := custom.skills[custom.skill_two]
+	hover.preserve_follow = true
+	hover.timeline.resize(1)
+	hover.timeline[0].count = 7
+	var dive := custom.skills[launch.follow_up]
+	dive.allow_air = true
+	dive.dive = true
+	var slam := dive.timeline.back() as Event
+	slam.hit_effect.slam = true
+	slam.attack_box = AttackBox.new()
+	slam.attack_box.center = Vector2(42, -77)
+	slam.attack_box.size = Vector2(96, 154)
+	assert(custom.valid())
+	hero.select_hero(custom)
 	var target := arena.dummy
 	hero.position.x = target.position.x - 155
 	hero.request(hero.data.skill_one, 1)
 	advance(25)
-	hero.request(hero.data.skill_one, 1)
-	advance(21)
 	assert(target.air.phase == &"airborne" and target.hurtbox.position.y < 0)
 	hero.request(&"jump", 0)
 	advance(10)
 	assert(hero.height > 0)
 	hero.request(hero.data.skill_two, 0)
 	var height := hero.height
-	advance(79)
+	advance(56)
 	assert(hero.height == height and hero.machine.follow_ready())
-	assert(arena.chain.count == 8 and arena.chain.damage == 690 and arena.chain.rank == "A")
+	assert(arena.chain.count == 8 and arena.chain.damage == 740 and arena.chain.rank == "A")
 	assert(hero.rage == 99)
 	hero.request(hero.data.skill_one, 0)
-	assert(hero.action == &"dash3")
+	assert(hero.action == launch.follow_up)
 	advance(13)
 	assert(hero.height == 0 and target.air.speed < -500)
 	assert(arena.freeze > 0 and arena.shake_left > arena.freeze)
 	advance(16)
 	assert(target.air.phase == &"down" and not target.take_hit(10))
-	assert(arena.chain.count == 9 and arena.chain.damage == 910)
+	assert(arena.chain.count == 9 and arena.chain.damage == 1000)
 	hero.take_hit(10)
 	assert(arena.chain.count == 0)
 	advance(38)
@@ -1157,12 +1183,18 @@ func check_animation_modes(knight: int, sword: int) -> void:
 	assert(hero.rig.get_script() == custom.rig_script and not hero.body.visible)
 	arena.select_hero(knight)
 
-func check_library(shade: int, knight: int) -> void:
-	var custom := Roster.heroes[shade].duplicate(true) as Roster.Hero
+func check_library(liulan: int, knight: int) -> void:
+	var custom := Roster.heroes[liulan].duplicate(true) as Roster.Hero
 	custom.id = "library_test"
-	custom.animation_mode = Roster.Hero.AnimationMode.LIBRARY
+	custom.visual_scene = null
+	var swap := Event.new()
+	swap.kind = Event.Kind.CLIP
+	swap.start = 0.64
+	swap.clip = &"cleave"
+	custom.skills[custom.counter_skill].timeline.insert(2, swap)
+	var clips := custom.animation_library.get_animation_list()
 	custom.animation_library = AnimationLibrary.new()
-	for key in custom.animations:
+	for key in clips:
 		var animation := Animation.new()
 		animation.length = 2.0
 		if key in [&"idle", &"run"]:
@@ -1172,10 +1204,9 @@ func check_library(shade: int, knight: int) -> void:
 		animation.track_insert_key(track, 0, -40.0)
 		animation.track_insert_key(track, 2, -80.0)
 		custom.animation_library.add_animation(key, animation)
-	custom.animations.clear()
 	assert(custom.valid())
 	var hero := arena.hero
-	arena.select_hero(shade)
+	arena.select_hero(liulan)
 	hero.select_hero(custom)
 	var sprite := hero.visual.model.get_node("Body") as Sprite2D
 	hero.tick(2.25, 0)
@@ -1190,17 +1221,17 @@ func check_library(shade: int, knight: int) -> void:
 	hero.take_hit(10, 0, arena.dummy)
 	hero.request(&"attack", 1)
 	advance(6)
-	assert(hero.motion == &"spin" and hero.visual.transform.x.x < 0)
+	assert(hero.motion == &"reversal" and hero.visual.transform.x.x < 0)
 	var skill := custom.skills[custom.counter_skill]
 	hero.tick(skill.duration * 0.32 - hero.elapsed, 0)
-	assert(is_equal_approx(sprite.position.y, -60.0) and arena.total == 80)
+	assert(is_equal_approx(sprite.position.y, -60.0) and arena.total == 125)
 	advance(1)
 	await process_frame
 	assert(is_equal_approx(sprite.position.y, -60.0))
 	advance(1)
 	assert(not hero.hitstop)
 	hero.tick(skill.duration * 0.5, 0)
-	assert(hero.motion == &"attack4" and is_equal_approx(sprite.position.y, -60.0))
+	assert(hero.motion == &"cleave" and is_equal_approx(sprite.position.y, -60.0))
 	assert(arena.total == 500)
 	arena.select_hero(knight)
 	assert(not sprite.is_inside_tree() and hero.body.visible)
@@ -1222,9 +1253,9 @@ func check_library(shade: int, knight: int) -> void:
 	var lobby := preload("res://lobby.tscn").instantiate()
 	root.add_child(lobby)
 	lobby._select(custom)
-	lobby.preview_key = &"attack1"
+	lobby.preview_key = custom.combo[0]
 	lobby.preview_elapsed = 0
-	lobby._process(custom.skills[&"attack1"].duration / 2)
+	lobby._process(custom.skills[lobby.preview_key].duration / 2)
 	var preview := lobby.previews[custom].model.get_node("Body") as Sprite2D
 	assert(preview.texture == custom.portrait and is_equal_approx(preview.position.y, -60.0))
 	assert(preview.get_parent().find_children("*", "AnimationPlayer", true, false).is_empty())
