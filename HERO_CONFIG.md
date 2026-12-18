@@ -87,7 +87,7 @@ heroes/flame/
 
 将 `animation_mode` 设为 `SKELETON`，把可实例化、无需构造参数的 [HeroRig](hero_rig.gd) 子类脚本拖入 `rig_script`。`rig_scale` 控制训练场缩放，`preview_scale` 控制大厅缩放，两者必须大于零。
 
-参考 [剑士骨架](heroes/sword/rig.gd)。新骨架需要实现三个接口：
+参考 [剑士骨架](heroes/sword/rig.gd)。绯红剑士的[部件图集](heroes/sword/assets/parts.png)按 2 倍制作，`rig_scale = 0.5`。步态按实际位移推进，每 90 个逻辑像素走完一轮，走路双脚交替支撑，跑步增加腾空期。长发、前裙和后摆由独立骨骼链控制，脚本在局部坐标中混合相邻骨骼的变形。新骨架需要实现三个接口：
 
 | 方法 | 用途 |
 | --- | --- |
@@ -99,7 +99,9 @@ heroes/flame/
 
 适合在 Godot 编辑器中用关键帧制作图集、部件或 `Skeleton2D` 骨骼动作。**切换模式不会自动转换旧素材**，无需引入 `AnimationTree`。
 
-正式示例：[流岚](heroes/liulan/hero.tres)。打开 [model.tscn](heroes/liulan/model.tscn)，选择 `AnimationPlayer` 即可编辑 [library.tres](heroes/liulan/library.tres) 的 17 个动作。模型使用[分层部件图集](heroes/liulan/assets/parts.png)，披风、头发、四肢和刀光分别打键。`windfall` 复用 `cleave` 动画，独立配置位移和伤害；`reversal` 通过三个近战事件实现一次反击三次命中。
+正式示例：[流岚](heroes/liulan/hero.tres)。打开 [model.tscn](heroes/liulan/model.tscn)，选择 `AnimationPlayer` 即可编辑 [library.tres](heroes/liulan/library.tres) 的 19 个动作，包括独立的行走 `walk` 和下落 `fall`。`windfall` 复用 `cleave` 动画，独立配置位移和伤害；`reversal` 通过三个近战事件实现一次反击三次命中。
+
+流岚用 `Skeleton2D` 作根节点，统一缩放到 `0.5`，仍使用 `LIBRARY`，不需要角色脚本。`Bone2D` 负责动作，`Polygon2D` 从[部件图集](heroes/liulan/assets/parts.png)取图。披风、马尾、衣摆、大腿和前臂使用多骨骼权重，护甲等硬质部件跟随单根骨骼。网格直接放在骨架下，顶点按静止姿势对齐，每个顶点的权重之和为 `1`。不要再把网格挂到运动的骨骼下，以免重复变换。
 
 [赫丽贝尔的模型](heroes/tide/model.tscn)使用[侧身部件图集](heroes/tide/assets/parts.png)。在[动画库](heroes/tide/library.tres)中分别编辑 `walk`、`run`、`jump` 和 `fall`。慢走时优先使用 `walk`，仍按 `walk_ratio` 缩放播放速度；没有该片段时沿用慢放的 `run`。下落时优先使用 `fall`，缺少时沿用 `jump` 或 `run`。技能可用 `preview_bounds` 配置以脚底为原点、朝右时的完整动作范围，只影响大厅预览的缩放和居中。
 

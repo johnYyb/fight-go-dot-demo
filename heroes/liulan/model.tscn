@@ -3,210 +3,392 @@
 [ext_resource type="Texture2D" path="res://heroes/liulan/assets/parts.png" id="1_x3qio"]
 [ext_resource type="AnimationLibrary" path="res://heroes/liulan/library.tres" id="2_ketmb"]
 
-[node name="Liulan" type="Node2D"]
+[node name="Liulan" type="Skeleton2D"]
+scale = Vector2(0.5, 0.5)
 texture_filter = 1
 
-[node name="Hips" type="Node2D" parent="."]
-position = Vector2(0, -41)
+[node name="CapeSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-105.6661359, -128.5624159, -98.2932187, -133.5354904, -90.9203016, -138.5085649, -83.5473844, -143.4816395, -76.1744673, -148.454714, -68.8015501, -153.4277886, -61.4286329, -158.4008631, -54.0557158, -163.3739377, -46.6827986, -168.3470122, -39.3098815, -173.3200867, -31.9369643, -178.2931613, -24.5640472, -183.2662358, -17.19113, -188.2393104, 12.3341701, -144.4660691, 41.8594703, -100.6928278, 34.4865531, -95.7197533, 27.1136359, -90.7466787, 19.7407188, -85.7736042, 12.3678016, -80.8005296, 4.9948845, -75.8274551, -2.3780327, -70.8543806, -9.7509498, -65.881306, -17.123867, -60.9082315, -24.4967841, -55.9351569, -31.8697013, -50.9620824, -39.2426184, -45.9890078, -46.6155356, -41.0159333, -76.1408357, -84.7891746, -68.7679186, -89.7622491, -61.3950014, -94.7353237, -54.0220843, -99.7083982, -46.6491671, -104.6814727, -39.27625, -109.6545473, -31.9033328, -114.6276218, -24.5304157, -119.6006964, -17.1574985, -124.5737709, -9.7845813, -129.5468455, -2.4116642, -134.51992, 4.961253, -139.4929945)
+uv = PackedVector2Array(3.0, 94.0, 18.3333333, 94.0, 33.6666667, 94.0, 49.0, 94.0, 64.3333333, 94.0, 79.6666667, 94.0, 95.0, 94.0, 110.3333333, 94.0, 125.6666667, 94.0, 141.0, 94.0, 156.3333333, 94.0, 171.6666667, 94.0, 187.0, 94.0, 187.0, 154.0, 187.0, 214.0, 171.6666667, 214.0, 156.3333333, 214.0, 141.0, 214.0, 125.6666667, 214.0, 110.3333333, 214.0, 95.0, 214.0, 79.6666667, 214.0, 64.3333333, 214.0, 49.0, 214.0, 33.6666667, 214.0, 18.3333333, 214.0, 3.0, 214.0, 3.0, 154.0, 18.3333333, 154.0, 33.6666667, 154.0, 49.0, 154.0, 64.3333333, 154.0, 79.6666667, 154.0, 95.0, 154.0, 110.3333333, 154.0, 125.6666667, 154.0, 141.0, 154.0, 156.3333333, 154.0, 171.6666667, 154.0)
+bones = [NodePath("Hips/Chest/Cape"), PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.1866667, 0.57, 0.9533333, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9533333, 0.57, 0.1866667, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1866667, 0.57, 0.9533333, 1.0), NodePath("Hips/Chest/Cape/Mid"), PackedFloat32Array(0, 0, 0, 0, 0, 0.0366667, 0.42, 0.8033333, 0.8133333, 0.43, 0.0466667, 0, 0, 0, 0, 0, 0.0466667, 0.43, 0.8133333, 0.8033333, 0.42, 0.0366667, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0366667, 0.42, 0.8033333, 0.8133333, 0.43, 0.0466667, 0), NodePath("Hips/Chest/Cape/Mid/End"), PackedFloat32Array(0, 0, 0, 0.27, 0.6533333, 0.9633333, 0.58, 0.1966667, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1966667, 0.58, 0.9633333, 0.6533333, 0.27, 0, 0, 0, 0, 0, 0, 0.27, 0.6533333, 0.9633333, 0.58, 0.1966667, 0, 0, 0, 0), NodePath("Hips/Chest/Cape/Mid/End/Tip"), PackedFloat32Array(1.0, 1.0, 1.0, 0.73, 0.3466667, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3466667, 0.73, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.73, 0.3466667, 0, 0, 0, 0, 0, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 28, 27), PackedInt32Array(1, 2, 29, 28), PackedInt32Array(2, 3, 30, 29), PackedInt32Array(3, 4, 31, 30), PackedInt32Array(4, 5, 32, 31), PackedInt32Array(5, 6, 33, 32), PackedInt32Array(6, 7, 34, 33), PackedInt32Array(7, 8, 35, 34), PackedInt32Array(8, 9, 36, 35), PackedInt32Array(9, 10, 37, 36), PackedInt32Array(10, 11, 38, 37), PackedInt32Array(11, 12, 13, 38), PackedInt32Array(27, 28, 25, 26), PackedInt32Array(28, 29, 24, 25), PackedInt32Array(29, 30, 23, 24), PackedInt32Array(30, 31, 22, 23), PackedInt32Array(31, 32, 21, 22), PackedInt32Array(32, 33, 20, 21), PackedInt32Array(33, 34, 19, 20), PackedInt32Array(34, 35, 18, 19), PackedInt32Array(35, 36, 17, 18), PackedInt32Array(36, 37, 16, 17), PackedInt32Array(37, 38, 15, 16), PackedInt32Array(38, 13, 14, 15)]
+internal_vertex_count = 11
 
-[node name="Far" type="Sprite2D" parent="Hips"]
-modulate = Color(0.6392157, 0.7137255, 0.78039217, 1)
-position = Vector2(4, 0)
-rotation = -0.554279
+[node name="FarThighSkin" type="Polygon2D" parent="."]
+modulate = Color(0.68, 0.74, 0.85, 1)
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-15.8762057, -92.847787, 13.403953, -113.7922924, 19.5127671, -105.2522461, 25.6215812, -96.7121998, 31.7303952, -88.1721535, 37.8392093, -79.6321072, 43.9480234, -71.0920609, 50.0568374, -62.5520146, 20.7766787, -41.6075092, 14.6678646, -50.1475555, 8.5590506, -58.6876018, 2.4502365, -67.2276481, -3.6585776, -75.7676944, -9.7673916, -84.3077407)
+uv = PackedVector2Array(284.0, 3.0, 320.0, 3.0, 320.0, 13.5, 320.0, 24.0, 320.0, 34.5, 320.0, 45.0, 320.0, 55.5, 320.0, 66.0, 284.0, 66.0, 284.0, 55.5, 284.0, 45.0, 284.0, 34.5, 284.0, 24.0, 284.0, 13.5)
+bones = [NodePath("Hips"), PackedFloat32Array(0.22, 0.22, 0.11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.11), NodePath("Hips/Far"), PackedFloat32Array(0.78, 0.78, 0.89, 1.0, 1.0, 1.0, 0.91, 0.82, 0.82, 0.91, 1.0, 1.0, 1.0, 0.89), NodePath("Hips/Far/Shin"), PackedFloat32Array(0, 0, 0, 0, 0, 0, 0.09, 0.18, 0.18, 0.09, 0, 0, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 2, 13), PackedInt32Array(13, 2, 3, 12), PackedInt32Array(12, 3, 4, 11), PackedInt32Array(11, 4, 5, 10), PackedInt32Array(10, 5, 6, 9), PackedInt32Array(9, 6, 7, 8)]
+
+[node name="FarShinSkin" type="Polygon2D" parent="."]
+modulate = Color(0.68, 0.74, 0.85, 1)
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(18.2731392, -65.5387858, 46.2485994, -64.3667683, 43.7371334, -4.4193535, 15.7616732, -5.591371)
+uv = PackedVector2Array(325.0, 3.0, 353.0, 3.0, 353.0, 63.0, 325.0, 63.0)
+bones = [NodePath("Hips/Far/Shin"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="FarBootSkin" type="Polygon2D" parent="."]
+modulate = Color(0.68, 0.74, 0.85, 1)
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(19.0004599, -19.9999937, 56.0004599, -20.0003637, 56.0006699, 0.9996363, 19.0006699, 1.0000063)
+uv = PackedVector2Array(358.0, 3.0, 395.0, 3.0, 395.0, 24.0, 358.0, 24.0)
+bones = [NodePath("Hips/Far/Shin/Boot"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="NearThighSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-22.5578842, -103.7849172, 13.3626642, -106.175357, 14.0598759, -95.6985304, 14.7570875, -85.2217038, 15.4542991, -74.7448772, 16.1515108, -64.2680506, 16.8487224, -53.791224, 17.545934, -43.3143973, -18.3746144, -40.9239575, -19.071826, -51.4007841, -19.7690376, -61.8776107, -20.4662493, -72.3544373, -21.1634609, -82.8312639, -21.8606725, -93.3080905)
+uv = PackedVector2Array(284.0, 3.0, 320.0, 3.0, 320.0, 13.5, 320.0, 24.0, 320.0, 34.5, 320.0, 45.0, 320.0, 55.5, 320.0, 66.0, 284.0, 66.0, 284.0, 55.5, 284.0, 45.0, 284.0, 34.5, 284.0, 24.0, 284.0, 13.5)
+bones = [NodePath("Hips"), PackedFloat32Array(0.22, 0.22, 0.11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.11), NodePath("Hips/Near"), PackedFloat32Array(0.78, 0.78, 0.89, 1.0, 1.0, 1.0, 0.91, 0.82, 0.82, 0.91, 1.0, 1.0, 1.0, 0.89), NodePath("Hips/Near/Shin"), PackedFloat32Array(0, 0, 0, 0, 0, 0, 0.09, 0.18, 0.18, 0.09, 0, 0, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 2, 13), PackedInt32Array(13, 2, 3, 12), PackedInt32Array(12, 3, 4, 11), PackedInt32Array(11, 4, 5, 10), PackedInt32Array(10, 5, 6, 9), PackedInt32Array(9, 6, 7, 8)]
+
+[node name="NearShinSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-7.3776765, -62.8335184, 15.2085966, -46.2847943, -20.2529551, 2.1143622, -42.8392281, -14.4343619)
+uv = PackedVector2Array(325.0, 3.0, 353.0, 3.0, 353.0, 63.0, 325.0, 63.0)
+bones = [NodePath("Hips/Near/Shin"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="NearBootSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-38.9999364, -19.9999155, -1.9999364, -19.9999155, -1.9999364, 1.0000845, -38.9999364, 1.0000845)
+uv = PackedVector2Array(358.0, 3.0, 395.0, 3.0, 395.0, 24.0, 358.0, 24.0)
+bones = [NodePath("Hips/Near/Shin/Boot"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="CoatSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-51.3387059, -94.8435924, -34.7517243, -97.1748025, -18.1647426, -99.5060127, -1.577761, -101.8372228, 15.0092206, -104.168433, 16.9229006, -90.552254, 18.8365805, -76.9360751, 20.7502605, -63.3198961, 22.6639405, -49.7037172, 6.0769589, -47.372507, -10.5100228, -45.0412969, -27.0970044, -42.7100868, -43.683986, -40.3788766, -45.597666, -53.9950555, -47.5113459, -67.6112345, -49.4250259, -81.2274134, -32.8380443, -83.5586236, -16.2510627, -85.8898337, 0.335919, -88.2210439, -30.9243643, -69.9424446, -14.3373827, -72.2736548, 2.2495989, -74.6048649, -29.0106843, -56.3262657, -12.4237027, -58.6574758, 4.1632789, -60.988686)
+uv = PackedVector2Array(212.0, 3.0, 228.75, 3.0, 245.5, 3.0, 262.25, 3.0, 279.0, 3.0, 279.0, 16.75, 279.0, 30.5, 279.0, 44.25, 279.0, 58.0, 262.25, 58.0, 245.5, 58.0, 228.75, 58.0, 212.0, 58.0, 212.0, 44.25, 212.0, 30.5, 212.0, 16.75, 228.75, 16.75, 245.5, 16.75, 262.25, 16.75, 228.75, 30.5, 245.5, 30.5, 262.25, 30.5, 228.75, 44.25, 245.5, 44.25, 262.25, 44.25)
+bones = [NodePath("Hips/Coat"), PackedFloat32Array(0, 0.4110714, 1.0, 1.0, 1.0, 1.0, 1.0, 0.7325, 0.2414286, 0, 0, 0, 0, 0, 0, 0, 0, 0.5182143, 1.0, 0, 0.0271429, 0.6253571, 0, 0, 0.1342857), NodePath("Hips/Coat/Mid"), PackedFloat32Array(0.8128571, 0.5889286, 0, 0, 0, 0, 0, 0.2675, 0.7585714, 0.6432143, 0.045, 0, 0, 0, 0, 0.3217857, 0.92, 0.4817857, 0, 0.4289286, 0.9728571, 0.3746429, 0, 0.5360714, 0.8657143), NodePath("Hips/Coat/Mid/End"), PackedFloat32Array(0.1871429, 0, 0, 0, 0, 0, 0, 0, 0, 0.3567857, 0.955, 1.0, 1.0, 1.0, 1.0, 0.6782143, 0.08, 0, 0, 0.5710714, 0, 0, 1.0, 0.4639286, 0)]
+polygons = [PackedInt32Array(0, 1, 16, 15), PackedInt32Array(1, 2, 17, 16), PackedInt32Array(2, 3, 18, 17), PackedInt32Array(3, 4, 5, 18), PackedInt32Array(15, 16, 19, 14), PackedInt32Array(16, 17, 20, 19), PackedInt32Array(17, 18, 21, 20), PackedInt32Array(18, 5, 6, 21), PackedInt32Array(14, 19, 22, 13), PackedInt32Array(19, 20, 23, 22), PackedInt32Array(20, 21, 24, 23), PackedInt32Array(21, 6, 7, 24), PackedInt32Array(13, 22, 11, 12), PackedInt32Array(22, 23, 10, 11), PackedInt32Array(23, 24, 9, 10), PackedInt32Array(24, 7, 8, 9)]
+internal_vertex_count = 9
+
+[node name="FarArmSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-3.0321692, -147.9852765, 34.9157529, -149.9740475, 37.5325568, -100.0425711, -0.4153653, -98.0538001)
+uv = PackedVector2Array(399.0, 3.0, 437.0, 3.0, 437.0, 53.0, 399.0, 53.0)
+bones = [NodePath("Hips/Chest/Arm"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="FarForearmSkin" type="Polygon2D" parent="."]
+modulate = Color(0.68, 0.74, 0.85, 1)
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(3.9332601, -103.519431, 19.678701, -121.63244, 25.0874467, -116.9306764, 30.4961924, -112.2289128, 35.9049382, -107.5271492, 41.3136839, -102.8253856, 46.7224296, -98.123622, 52.1311753, -93.4218584, 36.3857345, -75.3088495, 30.9769888, -80.0106131, 25.568243, -84.7123767, 20.1594973, -89.4141403, 14.7507516, -94.1159039, 9.3420059, -98.8176675)
+uv = PackedVector2Array(441.0, 3.0, 465.0, 3.0, 465.0, 10.1666667, 465.0, 17.3333333, 465.0, 24.5, 465.0, 31.6666667, 465.0, 38.8333333, 465.0, 46.0, 441.0, 46.0, 441.0, 38.8333333, 441.0, 31.6666667, 441.0, 24.5, 441.0, 17.3333333, 441.0, 10.1666667)
+bones = [NodePath("Hips/Chest/Arm"), PackedFloat32Array(0.14, 0.14, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.07), NodePath("Hips/Chest/Arm/Forearm"), PackedFloat32Array(0.86, 0.86, 0.93, 1.0, 1.0, 1.0, 0.96, 0.92, 0.92, 0.96, 1.0, 1.0, 1.0, 0.93), NodePath("Hips/Chest/Arm/Forearm/Fist"), PackedFloat32Array(0, 0, 0, 0, 0, 0, 0.04, 0.08, 0.08, 0.04, 0, 0, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 2, 13), PackedInt32Array(13, 2, 3, 12), PackedInt32Array(12, 3, 4, 11), PackedInt32Array(11, 4, 5, 10), PackedInt32Array(10, 5, 6, 9), PackedInt32Array(9, 6, 7, 8)]
+
+[node name="FistSkin" type="Polygon2D" parent="."]
+modulate = Color(0.68, 0.74, 0.85, 1)
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(27.7879927, -86.7578161, 39.5970733, -100.3425728, 52.4271213, -89.1895522, 40.6180407, -75.6047955)
+uv = PackedVector2Array(468.0, 3.0, 486.0, 3.0, 486.0, 20.0, 468.0, 20.0)
+bones = [NodePath("Hips/Chest/Arm/Forearm/Fist"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="ArmorSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-16.8086229, -161.9201805, 40.3102562, -151.8487533, 27.4605043, -78.972942, -29.6583749, -89.0443692)
+uv = PackedVector2Array(150.0, 3.0, 208.0, 3.0, 208.0, 77.0, 150.0, 77.0)
+bones = [NodePath("Hips/Chest/Armor"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="TailSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-70.4698265, -163.8154253, -58.6445237, -168.354881, -46.819221, -172.8943368, -34.9939182, -177.4337925, -23.1686154, -181.9732483, -11.3433126, -186.512704, 0.4819902, -191.0521598, 7.4703628, -172.8474173, 14.4587355, -154.6426749, 2.6334327, -150.1032191, -9.1918701, -145.5637634, -21.0171728, -141.0243076, -32.8424756, -136.4848519, -44.6677784, -131.9453961, -56.4930812, -127.4059404, -63.4814539, -145.6106828, -51.6561511, -150.1501386, -39.8308483, -154.6895943, -28.0055455, -159.2290501, -16.1802427, -163.7685058, -4.3549399, -168.3079616)
+uv = PackedVector2Array(70.0, 3.0, 82.6666667, 3.0, 95.3333333, 3.0, 108.0, 3.0, 120.6666667, 3.0, 133.3333333, 3.0, 146.0, 3.0, 146.0, 22.5, 146.0, 42.0, 133.3333333, 42.0, 120.6666667, 42.0, 108.0, 42.0, 95.3333333, 42.0, 82.6666667, 42.0, 70.0, 42.0, 70.0, 22.5, 82.6666667, 22.5, 95.3333333, 22.5, 108.0, 22.5, 120.6666667, 22.5, 133.3333333, 22.5)
+bones = [NodePath("Hips/Chest/Head/Tail"), PackedFloat32Array(0, 0, 0, 0, 0.5946032, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5946032, 0, 0, 0, 0, 0, 0, 0, 0, 0.5946032, 1.0), NodePath("Hips/Chest/Head/Tail/Mid"), PackedFloat32Array(0, 0, 0.388254, 0.9914286, 0.4053968, 0, 0, 0, 0, 0, 0.4053968, 0.9914286, 0.388254, 0, 0, 0, 0, 0.388254, 0.9914286, 0.4053968, 0), NodePath("Hips/Chest/Head/Tail/Mid/End"), PackedFloat32Array(1.0, 1.0, 0.611746, 0.0085714, 0, 0, 0, 0, 0, 0, 0, 0.0085714, 0.611746, 1.0, 1.0, 1.0, 1.0, 0.611746, 0.0085714, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 16, 15), PackedInt32Array(1, 2, 17, 16), PackedInt32Array(2, 3, 18, 17), PackedInt32Array(3, 4, 19, 18), PackedInt32Array(4, 5, 20, 19), PackedInt32Array(5, 6, 7, 20), PackedInt32Array(15, 16, 13, 14), PackedInt32Array(16, 17, 12, 13), PackedInt32Array(17, 18, 11, 12), PackedInt32Array(18, 19, 10, 11), PackedInt32Array(19, 20, 9, 10), PackedInt32Array(20, 7, 8, 9)]
+internal_vertex_count = 5
+
+[node name="HeadSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-20.5425356, -193.9335899, 40.4203189, -191.8051221, 38.710566, -142.8349603, -22.2522884, -144.9634282)
+uv = PackedVector2Array(3.0, 3.0, 64.0, 3.0, 64.0, 52.0, 3.0, 52.0)
+bones = [NodePath("Hips/Chest/Head"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="SheathSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-75.4148082, -87.7023161, 30.734889, -120.1560028, 34.8281468, -106.7677527, -71.3215504, -74.314066)
+uv = PackedVector2Array(542.0, 3.0, 653.0, 3.0, 653.0, 17.0, 542.0, 17.0)
+bones = [NodePath("Hips/Sheath"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="SleeveSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-16.5244816, -157.5896955, 19.3239567, -144.9845588, 2.7382504, -97.815561, -33.1101879, -110.4206978)
+uv = PackedVector2Array(399.0, 3.0, 437.0, 3.0, 437.0, 53.0, 399.0, 53.0)
+bones = [NodePath("Hips/Chest/Sleeve"), PackedFloat32Array(1.0, 1.0, 1.0, 1.0)]
+
+[node name="ForearmSkin" type="Polygon2D" parent="."]
+texture = ExtResource("1_x3qio")
+skeleton = NodePath("..")
+polygon = PackedVector2Array(-21.8459808, -102.1109434, -18.2870826, -125.8456067, -11.1996484, -124.7828802, -4.1122142, -123.7201537, 2.97522, -122.6574271, 10.0626542, -121.5947006, 17.1500884, -120.531974, 24.2375225, -119.4692475, 20.6786243, -95.7345841, 13.5911902, -96.7973107, 6.503756, -97.8600372, -0.5836782, -98.9227638, -7.6711124, -99.9854903, -14.7585466, -101.0482169)
+uv = PackedVector2Array(441.0, 3.0, 465.0, 3.0, 465.0, 10.1666667, 465.0, 17.3333333, 465.0, 24.5, 465.0, 31.6666667, 465.0, 38.8333333, 465.0, 46.0, 441.0, 46.0, 441.0, 38.8333333, 441.0, 31.6666667, 441.0, 24.5, 441.0, 17.3333333, 441.0, 10.1666667)
+bones = [NodePath("Hips/Chest/Sleeve"), PackedFloat32Array(0.14, 0.14, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.07), NodePath("Hips/Chest/Sleeve/Forearm"), PackedFloat32Array(0.86, 0.86, 0.93, 1.0, 1.0, 1.0, 0.96, 0.92, 0.92, 0.96, 1.0, 1.0, 1.0, 0.93), NodePath("Hips/Chest/Sleeve/Forearm/Hand"), PackedFloat32Array(0, 0, 0, 0, 0, 0, 0.04, 0.08, 0.08, 0.04, 0, 0, 0, 0)]
+polygons = [PackedInt32Array(0, 1, 2, 13), PackedInt32Array(13, 2, 3, 12), PackedInt32Array(12, 3, 4, 11), PackedInt32Array(11, 4, 5, 10), PackedInt32Array(10, 5, 6, 9), PackedInt32Array(9, 6, 7, 8)]
+
+[node name="Hips" type="Bone2D" parent="."]
+position = Vector2(0.0, -96.0)
+rest = Transform2D(1.0, 0, 0, 1.0, 0, -96.0)
+auto_calculate_length_and_angle = false
+length = 16.0
+bone_angle = -1.5707963
+
+[node name="Far" type="Bone2D" parent="Hips"]
+position = Vector2(4.0, 0.0)
+rotation = -0.62093
+rest = Transform2D(0.8133377, -0.5817918, 0.5817918, 0.8133377, 4.0, 0)
+auto_calculate_length_and_angle = false
+length = 48.0
+bone_angle = 1.5707963
+
+[node name="Shin" type="Bone2D" parent="Hips/Far"]
+position = Vector2(0.0, 48.0)
+rotation = 0.6628
+rest = Transform2D(0.7882724, 0.6153264, -0.6153264, 0.7882724, 0, 48.0)
+auto_calculate_length_and_angle = false
+length = 46.0
+bone_angle = 1.5707963
+
+[node name="Boot" type="Bone2D" parent="Hips/Far/Shin"]
+position = Vector2(0.0, 46.0)
+rotation = -0.04188
+rest = Transform2D(0.9991232, -0.0418678, 0.0418678, 0.9991232, 0, 46.0)
+auto_calculate_length_and_angle = false
+length = 21.8403297
+bone_angle = 0.2782997
+
+[node name="Near" type="Bone2D" parent="Hips"]
+position = Vector2(-4.0, 0.0)
+rotation = -0.06645
+rest = Transform2D(0.997793, -0.0664011, 0.0664011, 0.997793, -4.0, 0)
+auto_calculate_length_and_angle = false
+length = 48.0
+bone_angle = 1.5707963
+
+[node name="Shin" type="Bone2D" parent="Hips/Near"]
+position = Vector2(0.0, 48.0)
+rotation = 0.69878
+rest = Transform2D(0.7656276, 0.6432841, -0.6432841, 0.7656276, 0, 48.0)
+auto_calculate_length_and_angle = false
+length = 46.0
+bone_angle = 1.5707963
+
+[node name="Boot" type="Bone2D" parent="Hips/Near/Shin"]
+position = Vector2(0.0, 46.0)
+rotation = -0.63233
+rest = Transform2D(0.8066526, -0.5910259, 0.5910259, 0.8066526, 0, 46.0)
+auto_calculate_length_and_angle = false
+length = 21.8403297
+bone_angle = 0.2782997
+
+[node name="Coat" type="Bone2D" parent="Hips"]
+rotation = -0.13963
+scale = Vector2(1.0, 1.0)
+rest = Transform2D(0.9902676, -0.1391767, 0.1391767, 0.9902676, 0, 0)
+auto_calculate_length_and_angle = false
+length = 19.7989899
+bone_angle = 2.3561945
+
+[node name="Mid" type="Bone2D" parent="Hips/Coat"]
+position = Vector2(-14.0, 14.0)
+rest = Transform2D(1.0, 0, 0, 1.0, -14.0, 14.0)
+auto_calculate_length_and_angle = false
+length = 19.7989899
+bone_angle = 2.3561945
+
+[node name="End" type="Bone2D" parent="Hips/Coat/Mid"]
+position = Vector2(-14.0, 14.0)
+rest = Transform2D(1.0, 0, 0, 1.0, -14.0, 14.0)
+auto_calculate_length_and_angle = false
+length = 25.4558441
+bone_angle = 2.3561945
+
+[node name="Chest" type="Bone2D" parent="Hips"]
+rotation = 0.17453
+rest = Transform2D(0.9848083, 0.1736453, -0.1736453, 0.9848083, 0, 0)
+auto_calculate_length_and_angle = false
+length = 58.0344725
+bone_angle = -1.5363272
+
+[node name="Cape" type="Bone2D" parent="Hips/Chest"]
+position = Vector2(-8.0, -52.0)
+rotation = -0.76794
+scale = Vector2(0.58, 0.88)
+rest = Transform2D(0.417219, -0.4028998, 0.6112963, 0.633022, -8.0, -52.0)
+auto_calculate_length_and_angle = false
+length = 40.0
+bone_angle = 3.1415927
+
+[node name="Mid" type="Bone2D" parent="Hips/Chest/Cape"]
+position = Vector2(-40.0, 0)
+rest = Transform2D(1.0, 0, 0, 1.0, -40.0, 0)
+auto_calculate_length_and_angle = false
+length = 40.0
+bone_angle = 3.1415927
+
+[node name="End" type="Bone2D" parent="Hips/Chest/Cape/Mid"]
+position = Vector2(-40.0, 0)
+rest = Transform2D(1.0, 0, 0, 1.0, -40.0, 0)
+auto_calculate_length_and_angle = false
+length = 40.0
+bone_angle = 3.1415927
+
+[node name="Tip" type="Bone2D" parent="Hips/Chest/Cape/Mid/End"]
+position = Vector2(-40.0, 0)
+rest = Transform2D(1.0, 0, 0, 1.0, -40.0, 0)
+auto_calculate_length_and_angle = false
+length = 46.0
+bone_angle = 3.1415927
+
+[node name="Arm" type="Bone2D" parent="Hips/Chest"]
+position = Vector2(8.0, -44.0)
+rotation = -0.22689
+rest = Transform2D(0.9743707, -0.2249483, 0.2249483, 0.9743707, 8.0, -44.0)
+auto_calculate_length_and_angle = false
+length = 30.0
+bone_angle = 1.5707963
+
+[node name="Forearm" type="Bone2D" parent="Hips/Chest/Arm"]
+position = Vector2(0.0, 30.0)
+rotation = -0.80285
+rest = Transform2D(0.6946594, -0.7193388, 0.7193388, 0.6946594, 0, 30.0)
+auto_calculate_length_and_angle = false
+length = 30.0
+bone_angle = 1.5707963
+
+[node name="Fist" type="Bone2D" parent="Hips/Chest/Arm/Forearm"]
+position = Vector2(0.0, 30.0)
+rest = Transform2D(1.0, 0, 0, 1.0, 0, 30.0)
+auto_calculate_length_and_angle = false
+length = 9.0
+bone_angle = 1.5707963
+
+[node name="Armor" type="Bone2D" parent="Hips/Chest"]
+scale = Vector2(1.0, 1.0)
+rest = Transform2D(1.0, 0, 0, 1.0, 0, 0)
+auto_calculate_length_and_angle = false
+length = 42.0
+bone_angle = -1.5707963
+
+[node name="Head" type="Bone2D" parent="Hips/Chest"]
+position = Vector2(2.0, -58.0)
+rotation = -0.13963
+rest = Transform2D(0.9902676, -0.1391767, 0.1391767, 0.9902676, 2.0, -58.0)
+auto_calculate_length_and_angle = false
+length = 29.0
+bone_angle = -1.5707963
+
+[node name="Tail" type="Bone2D" parent="Hips/Chest/Head"]
+position = Vector2(-14.0, -20.0)
+rotation = -0.40143
+scale = Vector2(1.0, 1.0)
+rest = Transform2D(0.9205032, -0.3907351, 0.3907351, 0.9205032, -14.0, -20.0)
+auto_calculate_length_and_angle = false
+length = 21.0
+bone_angle = 3.1415927
+
+[node name="Mid" type="Bone2D" parent="Hips/Chest/Head/Tail"]
+position = Vector2(-21.0, 0)
+rest = Transform2D(1.0, 0, 0, 1.0, -21.0, 0)
+auto_calculate_length_and_angle = false
+length = 21.0
+bone_angle = 3.1415927
+
+[node name="End" type="Bone2D" parent="Hips/Chest/Head/Tail/Mid"]
+position = Vector2(-21.0, 0)
+rest = Transform2D(1.0, 0, 0, 1.0, -21.0, 0)
+auto_calculate_length_and_angle = false
+length = 25.0
+bone_angle = 3.1415927
+
+[node name="Sheath" type="Bone2D" parent="Hips"]
+position = Vector2(28.0, -16.0)
+rotation = -0.29671
+rest = Transform2D(0.9563036, -0.2923756, 0.2923756, 0.9563036, 28.0, -16.0)
+auto_calculate_length_and_angle = false
+length = 103.0
+bone_angle = 3.1415927
+
+[node name="Sleeve" type="Bone2D" parent="Hips/Chest"]
+position = Vector2(-11.0, -44.0)
+rotation = 0.16359
+rest = Transform2D(0.986649, 0.1628613, -0.1628613, 0.986649, -11.0, -44.0)
+auto_calculate_length_and_angle = false
+length = 30.0
+bone_angle = 1.5707963
+
+[node name="Forearm" type="Bone2D" parent="Hips/Chest/Sleeve"]
+position = Vector2(0.0, 30.0)
+rotation = -1.76008
+rest = Transform2D(-0.1881554, -0.9821393, 0.9821393, -0.1881554, 0, 30.0)
+auto_calculate_length_and_angle = false
+length = 30.0
+bone_angle = 1.5707963
+
+[node name="Hand" type="Bone2D" parent="Hips/Chest/Sleeve/Forearm"]
+position = Vector2(0.0, 30.0)
+rotation = 1.12525
+rest = Transform2D(0.4309509, 0.9023754, -0.9023754, 0.4309509, 0, 30.0)
+auto_calculate_length_and_angle = false
+length = 13.0
+bone_angle = 0
+
+[node name="Art" type="Sprite2D" parent="Hips/Chest/Sleeve/Forearm/Hand"]
 texture = ExtResource("1_x3qio")
 centered = false
-offset = Vector2(-11, -5)
+offset = Vector2(-28, -12)
 region_enabled = true
-region_rect = Rect2(3, 3, 22, 28)
-region_filter_clip_enabled = true
-
-[node name="Shin" type="Sprite2D" parent="Hips/Far"]
-position = Vector2(0, 20)
-rotation = 0.5306073
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-8, -4)
-region_enabled = true
-region_rect = Rect2(131, 3, 16, 26)
-region_filter_clip_enabled = true
-
-[node name="Boot" type="Sprite2D" parent="Hips/Far/Shin"]
-position = Vector2(0, 20)
-rotation = 0.023671776
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-6, -5)
-region_enabled = true
-region_rect = Rect2(259, 3, 19, 10)
-region_filter_clip_enabled = true
-
-[node name="Near" type="Sprite2D" parent="Hips"]
-position = Vector2(-4, 0)
-rotation = -0.026230082
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-11, -5)
-region_enabled = true
-region_rect = Rect2(3, 3, 22, 28)
-region_filter_clip_enabled = true
-
-[node name="Shin" type="Sprite2D" parent="Hips/Near"]
-position = Vector2(0, 20)
-rotation = 0.5803876
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-8, -4)
-region_enabled = true
-region_rect = Rect2(131, 3, 16, 26)
-region_filter_clip_enabled = true
-
-[node name="Boot" type="Sprite2D" parent="Hips/Near/Shin"]
-position = Vector2(0, 20)
-rotation = -0.55415756
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-6, -5)
-region_enabled = true
-region_rect = Rect2(259, 3, 19, 10)
-region_filter_clip_enabled = true
-
-[node name="Chest" type="Node2D" parent="Hips"]
-rotation = 0.06981317
-
-[node name="Arm" type="Sprite2D" parent="Hips/Chest"]
-modulate = Color(0.6431373, 0.64705884, 0.67058825, 1)
-position = Vector2(5, -21)
-rotation = 0.3488692
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-9, -8)
-region_enabled = true
-region_rect = Rect2(387, 131, 19, 26)
-region_filter_clip_enabled = true
-
-[node name="Forearm" type="Sprite2D" parent="Hips/Chest/Arm"]
-position = Vector2(0, 14)
-rotation = -0.85
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-6, -3)
-region_enabled = true
-region_rect = Rect2(3, 259, 12, 22)
-region_filter_clip_enabled = true
-
-[node name="Cape" type="Sprite2D" parent="Hips/Chest"]
-position = Vector2(-6, -27)
-rotation = -0.22200587
-scale = Vector2(0.59, 1)
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-59, -5)
-region_enabled = true
-region_rect = Rect2(387, 3, 65, 35)
-region_filter_clip_enabled = true
-
-[node name="Tail" type="Sprite2D" parent="Hips/Chest"]
-position = Vector2(-7, -42)
-rotation = -0.18151425
-scale = Vector2(0.79, 1)
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-42, -11)
-region_enabled = true
-region_rect = Rect2(131, 131, 46, 23)
-region_filter_clip_enabled = true
-
-[node name="Armor" type="Sprite2D" parent="Hips/Chest"]
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-27, -32)
-region_enabled = true
-region_rect = Rect2(3, 131, 46, 55)
-region_filter_clip_enabled = true
-
-[node name="Head" type="Sprite2D" parent="Hips/Chest"]
-position = Vector2(2, -37)
-rotation = -0.047472954
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-19, -16)
-region_enabled = true
-region_rect = Rect2(259, 131, 36, 28)
-region_filter_clip_enabled = true
-
-[node name="Sheath" type="Sprite2D" parent="Hips/Chest"]
-position = Vector2(5, -4)
-scale = Vector2(0.84, 1)
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-52, -4)
-region_enabled = true
-region_rect = Rect2(131, 259, 57, 26)
-region_filter_clip_enabled = true
-
-[node name="Sleeve" type="Sprite2D" parent="Hips/Chest"]
-position = Vector2(-6, -22)
-rotation = -0.1555586
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-9, -8)
-region_enabled = true
-region_rect = Rect2(387, 131, 19, 26)
-region_filter_clip_enabled = true
-
-[node name="Forearm" type="Sprite2D" parent="Hips/Chest/Sleeve"]
-position = Vector2(0, 14)
-rotation = -1.2596791
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-6, -3)
-region_enabled = true
-region_rect = Rect2(3, 259, 12, 22)
-region_filter_clip_enabled = true
-
-[node name="Hand" type="Sprite2D" parent="Hips/Chest/Sleeve/Forearm"]
-position = Vector2(0, 14)
-rotation = 0.9789054
-texture = ExtResource("1_x3qio")
-centered = false
-offset = Vector2(-12, -6)
-region_enabled = true
-region_rect = Rect2(259, 259, 19, 13)
+region_rect = Rect2(490, 3, 47, 24)
 region_filter_clip_enabled = true
 
 [node name="Blade" type="Sprite2D" parent="Hips/Chest/Sleeve/Forearm/Hand"]
-modulate = Color(1, 1, 1, 0)
-position = Vector2(6, 0)
-scale = Vector2(0.001, 1)
+position = Vector2(13.0, 0.0)
+scale = Vector2(0.001, 1.0)
 texture = ExtResource("1_x3qio")
 centered = false
-offset = Vector2(0, -6)
+offset = Vector2(-1, -10)
 region_enabled = true
-region_rect = Rect2(387, 259, 60, 10)
+region_rect = Rect2(657, 3, 124, 16)
 region_filter_clip_enabled = true
+modulate = Color(1, 1, 1, 0)
 
 [node name="Arc" type="Sprite2D" parent="."]
-modulate = Color(1, 1, 1, 0)
-position = Vector2(12, -47)
-rotation = 0.2443461
+position = Vector2(24.0, -96.0)
+scale = Vector2(1.0, 0.86)
 texture = ExtResource("1_x3qio")
 centered = false
-offset = Vector2(-53, -59)
+offset = Vector2(-112, -115)
 region_enabled = true
-region_rect = Rect2(3, 387, 114, 108)
+region_rect = Rect2(784, 3, 236, 230)
 region_filter_clip_enabled = true
+modulate = Color(1, 1, 1, 0)
 
 [node name="BackArc" type="Sprite2D" parent="."]
-modulate = Color(1, 0.8, 0.5, 0)
-position = Vector2(-12, -47)
-rotation = 3.3859386
-scale = Vector2(1.15, 1.15)
+position = Vector2(-24.0, -96.0)
+rotation = 3.14159
+scale = Vector2(1.0, 0.86)
 texture = ExtResource("1_x3qio")
 centered = false
-offset = Vector2(-53, -59)
+offset = Vector2(-112, -115)
 region_enabled = true
-region_rect = Rect2(3, 387, 114, 108)
+region_rect = Rect2(784, 3, 236, 230)
 region_filter_clip_enabled = true
+modulate = Color(1, 0.83, 0.59, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {
